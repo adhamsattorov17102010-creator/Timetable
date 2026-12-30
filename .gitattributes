@@ -1,0 +1,8 @@
+* text=auto eol=lf
+# Preserve the exact HTML and packed resources that shipped.
+*.html -text linguist-detectable
+*.ico binary
+*.png binary
+*.zip binary
+docs/Third-party-notices.txt -text
+android/assets/starter.json -text
