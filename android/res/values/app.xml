@@ -1,0 +1,10 @@
+<resources>
+    <string name="widget_about">See your current and next lesson or exam. Tap the mode to switch schedules.</string>
+    <style name="PlannerTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#091711</item>
+        <item name="android:colorAccent">#30D7A1</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:statusBarColor">#091711</item>
+        <item name="android:navigationBarColor">#091711</item>
+    </style>
+</resources>
