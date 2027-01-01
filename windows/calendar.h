@@ -72,6 +72,7 @@ string details(const Json& data,const Json& subjects,const string& subjectName){
 struct Slot {Lesson item;int cell=0,defStart=0,defEnd=0;string base;};
 struct WeekPeriod {int start,end;};
 struct School{
+    int examFirst=BADDATE,examLast=BADDATE;
     vector<Slot> tables[2][7];
     bool alternate=false,hasB=false;
     int anchor=BADDATE,examCount=0,undated=0,conflicts=0;
@@ -81,7 +82,7 @@ struct School{
     set<int> examMondays;
     map<int,Json> overrides;
     Json subjects;
-    struct Holiday {int start,end;string name;};
+    struct Holiday {int start,end;string name;Json study;};
     vector<Holiday> holidays;
 
     int weekType(int date)const{
@@ -93,7 +94,7 @@ struct School{
     }
     bool examOnly(int date,bool daysOnly,View v=View::Auto)const{
         if(v!=View::Auto)return v==View::Exams;
-        return daysOnly?exams.count(date)>0:examMondays.count(monday(date))>0;
+        return (examFirst!=BADDATE&&date>=examFirst&&date<=examLast)||(daysOnly&&exams.count(date)>0);
     }
     string holiday(int date)const{
         for(auto&h:holidays)if(date>=h.start&&date<=h.end)return h.name;
@@ -103,7 +104,7 @@ struct School{
         Schedule events;
         auto it=exams.find(date);
         if(view!=View::Lessons&&it!=exams.end())events=it->second;
-        else if(!examOnly(date,daysOnly,view)&&holiday(date).empty()){
+        if(!examOnly(date,daysOnly,view)&&holiday(date).empty()){
             auto ov=overrides.find(date);
             for(const auto& slot:tables[weekType(date)][weekday(date)]){
                 auto item=slot.item;
@@ -123,6 +124,18 @@ struct School{
                 if(item.start<0||item.end<=item.start||item.end>=1440)continue;
                 events.push_back(item);
             }
+        }
+        if(view!=View::Exams)for(const auto& h:holidays)if(h.start<=date&&date<=h.end){
+            if(h.study.is_array())for(auto& slot:h.study){
+                if(integer(slot,"day")!=weekday(date)+1)continue;
+                int a=clockMinutes(field(slot,"start")),b=clockMinutes(field(slot,"end"));
+                auto name=trim(field(slot,"subject"));
+                if(a<0||b<=a||b>=1440||name.empty())continue;
+                Lesson item{weekday(date),a,b,name,field(slot,"room")};
+                item.paper="Self-study";item.details="Self-study · "+h.name;item.tint=0x0D9471;
+                events.push_back(item);
+            }
+            break;
         }
         for(auto& l:events)l.when=date-base;
         std::stable_sort(events.begin(),events.end(),[](const Lesson& a,const Lesson& b){return a.start<b.start;});
@@ -165,6 +178,8 @@ struct School{
 };
 string parsePlanner(const Json& raw,School& result){
     School c;
+    const auto& tools=get(get(raw,"prefs"),"tt2");
+    c.examFirst=parseDay(field(tools,"from"));c.examLast=parseDay(field(tools,"until"));
     c.subjects=get(raw,"subjectInfo");
     auto& periods=get(raw,"periods");
     if(!periods.is_array()||periods.empty()||periods.size()>100)return "Choose a Timetable backup (.json) or an exported portable timetable (.html).";
@@ -221,7 +236,7 @@ string parsePlanner(const Json& raw,School& result){
     }
     auto& holidays=get(raw,"holidays");if(holidays.is_array())for(auto& h:holidays){
         int a=parseDay(field(h,"start")),b=parseDay(field(h,"end"));
-        if(a!=BADDATE&&a<=b)c.holidays.push_back({a,b,nonempty(h,"name","Holiday")});
+        if(a!=BADDATE&&a<=b)c.holidays.push_back({a,b,nonempty(h,"name","Holiday"),get(h,"study")});
     }
     const auto& sets=get(get(raw,"examState"),"sets");
     if(!sets.is_null()&&(!sets.is_array()||sets.size()>150))return "The exam timetable has invalid sets.";

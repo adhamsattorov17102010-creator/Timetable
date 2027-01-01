@@ -36,6 +36,28 @@ WIN32_FILE_ATTRIBUTE_DATA lastStamp{};
 void place(bool initial=false);
 bool haveUndo=false,modal=false,marked=false;
 float scale=1;
+int zoomPct=100,lastAlpha=-1;
+string lastLayout,lastReminder;
+void tray(bool on);
+void widgetPrefs(){
+    if(!window||!ui.school)return;
+    const auto& prefs2=get(get(profile,"prefs"),"tt2");
+    int alpha=std::clamp(integer(prefs2,"alpha",0),0,100);
+    if(lastAlpha!=alpha){
+        lastAlpha=alpha;
+        SetWindowLongPtrW(window,GWL_EXSTYLE,GetWindowLongPtrW(window,GWL_EXSTYLE)|WS_EX_LAYERED);
+        SetLayeredWindowAttributes(window,0,(BYTE)((100-alpha)*255/100),LWA_ALPHA);
+    }
+    string mode=field(prefs2,"layout","auto");
+    if(mode!=lastLayout){
+        lastLayout=mode;
+        if(mode=="full"||mode=="mini"){ui.mini=mode=="mini";place();}
+    }
+    if(get(prefs2,"lead").is_number_integer()){
+        string key=to_string(integer(prefs2,"lead",5))+"/"+to_string(integer(prefs2,"examLead",30))+"/"+field(prefs2,"hour")+(flagValue(prefs2,"morning")?"m":"");
+        if(key!=lastReminder){lastReminder=key;ui.ping=integer(prefs2,"lead",5)>0||integer(prefs2,"examLead",30)>0||flagValue(prefs2,"morning");}
+    }
+}
 int posX=-100000,posY=-100000;
 wstring folder;
 const wchar_t* SCHEDULE=L"\\schedule.json";
@@ -78,7 +100,7 @@ bool saveFile(const wstring& path,const Json& current){
 void settings(){
     if(!window||folder.empty())return;
     RECT r{};if(!IsIconic(window)&&GetWindowRect(window,&r)){posX=r.left;posY=r.top;}
-    saveFile(folder+PREFS,Json{{"x",posX},{"y",posY},{"small",ui.mini},{"light",ui.light},{"alwaysOnTop",ui.pin},{"reminders",ui.ping},{"timetable",utf(sourcePath.c_str())},{"datesOnly",ui.daysOnly},{"view",viewName(ui.view)},{"scheduleMode",!ui.school?"local":(ui.personal?"personal":(sourcePath.empty()?"builtIn":"linked"))}});
+    saveFile(folder+PREFS,Json{{"widgetZoom",zoomPct},{"x",posX},{"y",posY},{"small",ui.mini},{"light",ui.light},{"alwaysOnTop",ui.pin},{"reminders",ui.ping},{"timetable",utf(sourcePath.c_str())},{"datesOnly",ui.daysOnly},{"view",viewName(ui.view)},{"scheduleMode",!ui.school?"local":(ui.personal?"personal":(sourcePath.empty()?"builtIn":"linked"))}});
 }
 void load(){
     plan=defaultWeek();
@@ -89,7 +111,7 @@ void load(){
     if(!CreateDirectoryW(folder.c_str(),nullptr)&&GetLastError()!=ERROR_ALREADY_EXISTS){folder.clear();return;}
     string raw;
     if(readFile(folder+PREFS,raw)){
-        Json cfg=parseJSON(raw);posX=integer(cfg,"x",-100000);posY=integer(cfg,"y",-100000);
+        Json cfg=parseJSON(raw);zoomPct=std::clamp(integer(cfg,"widgetZoom",100),60,190);posX=integer(cfg,"x",-100000);posY=integer(cfg,"y",-100000);
         ui.daysOnly=flagValue(cfg,"datesOnly");sourcePath=wide(field(cfg,"timetable"));ui.mini=flagValue(cfg,"small");ui.ping=flagValue(cfg,"reminders");
         ui.view=readView(field(cfg,"view"));
         startPersonal=field(cfg,"scheduleMode")=="personal"&&sourcePath.empty();
@@ -124,6 +146,7 @@ void scrollBy(int step){
 }
 int today(){return dayNumber(ui.calendar);}
 void rebuild(){
+    widgetPrefs();
     if(ui.school)plan=book.window(today(),ui.week,ui.daysOnly,ui.view);
     redraw();
 }
@@ -287,17 +310,17 @@ void info(){
         text="The full planner is saved on this PC.\n\n"+summary(book)+"\n\nOpen Full app to edit your timetable. Press Ctrl+S to export everything.\n\n"+utf((folder+SAVED).c_str());
     }else if(ui.builtIn&&sourcePath.empty()){
         text="This edition starts with an empty timetable.\n\n"+summary(book)+"\n\n";
-        text+=ui.daysOnly?"Auto replaces lessons only on exam dates.":"Auto replaces lessons for the whole exam week.";
+        text+=ui.daysOnly?"Auto replaces lessons only on exam dates.":"Auto combines exams and lessons. Set exam-only dates in Tools.";
         text+="\n\nClick Full app to edit a copy directly on this PC. Ctrl+O links another backup.";
     }else{
         text=(ui.offline?"Link unavailable. The schedule shown may be out of date.\n":"Reading changes from this file every 3 seconds.\n")+utf(sourcePath.c_str())+"\n\n";
         if(!problem.empty())text+=problem+"\n\n";
         if(haveBook)text+=summary(book)+"\n\n";
-        text+=ui.daysOnly?"Auto replaces lessons only on exam dates.":"Auto replaces lessons for the whole exam week.";
+        text+=ui.daysOnly?"Auto replaces lessons only on exam dates.":"Auto combines exams and lessons. Set exam-only dates in Tools.";
         text+="\n\nSave changes to this same file in the planner, or select another export with Ctrl+O.";
     }
     if(ui.school)text+="\n\n"+string(ui.view==View::Lessons?"Lessons mode shows classes even during exam weeks.":ui.view==View::Exams?"Exams mode shows dated papers only.":"Auto follows the exam calendar.");
-    text+="\n\n"+string(service.listener==desktop::invalid?"Direct HTML sync unavailable. Restart this widget.":lastHTML&&GetTickCount64()-lastHTML<10000?"Connected to Timetable-1.4.html on this PC.":"Ready to sync. Open the matching Timetable-1.4.html on this PC.");
+    text+="\n\n"+string(service.listener==desktop::invalid?"Direct HTML sync unavailable. Restart this widget.":lastHTML&&GetTickCount64()-lastHTML<10000?"Connected to Timetable-2.1.html on this PC.":"Ready to sync. Open the matching Timetable-2.1.html on this PC.");
     MessageBoxW(window,wide(text).c_str(),L"Timetable | Connection",MB_OK|MB_ICONINFORMATION);
 }
 bool fileStamp(const wstring& path,WIN32_FILE_ATTRIBUTE_DATA& stamp){
@@ -330,7 +353,7 @@ void connectFile(const wstring& path,bool prompt,bool force){
     if(prompt){
         string q="Connect the widget to this file?\n\n"+summary(candidate);
         q+=fullProfile(root)?"\nFull planner data. A private copy will be saved for offline use.":"\nSchedule only. Link a full backup to include all preferences and notes.";
-        q+="\n\n"+string(ui.daysOnly?"Auto replaces classes only on exam dates.":"Auto switches to exams for the whole exam week.")+
+        q+="\n\n"+string(ui.daysOnly?"Auto replaces classes only on exam dates.":"Auto combines exams and lessons. Set exam-only dates in Tools.")+
            "\n\nTimetable will read updates from the same file. Your local weekly timetable stays saved separately.";
         if(!ask(q))return;
     }
@@ -478,7 +501,17 @@ void updateTime(bool force=false){
     if(newDay){follow();if(ui.school)rebuild();}
     if(ui.ping&&marked&&!ui.offline){
         const auto l=locate(plan,ui.now);
-        if(l.next>=0&&l.until>0&&l.until<=5){
+        const auto& opt=get(get(profile,"prefs"),"tt2");
+        static int summarized=BADDATE;
+        int morning=clockMinutes(field(opt,"hour","07:00"));
+        if(flagValue(opt,"morning")&&morning>=0&&next.minute>=morning&&next.minute<morning+15&&summarized!=today()&&ui.school){
+            summarized=today();auto day=book.events(today(),monday(today()),ui.daysOnly,ui.view);
+            string info=to_string(day.size())+" today";
+            for(const auto& item:day){info+="  ·  "+hh(item.start)+" "+subject(item.name)+(item.room.empty()?"":" / "+item.room);if(info.size()>200)break;}
+            NOTIFYICONDATAW n{};n.cbSize=sizeof n;n.uID=1;n.hWnd=window;n.uFlags=NIF_INFO;n.dwInfoFlags=NIIF_INFO|NIIF_RESPECT_QUIET_TIME;
+            lstrcpynW(n.szInfoTitle,L"Timetable  |  Today",64);lstrcpynW(n.szInfo,wide(info).c_str(),256);Shell_NotifyIconW(NIM_MODIFY,&n);
+        }
+        if(l.next>=0&&l.until>0&&l.until<=std::clamp(plan[l.next].exam?integer(opt,"examLead",30):integer(opt,"lead",5),0,180)){
             const auto& entry=plan[l.next];
             string id=to_string(local.wYear)+"-"+to_string(local.wMonth)+"-"+to_string(local.wDay)+"-"+to_string(entry.start)+"-"+entry.name+(entry.exam?"-exam":"-lesson");
             if(id!=alerted){
@@ -500,7 +533,7 @@ void place(bool initial){
     GetMonitorInfoW(MonitorFromPoint(pt,MONITOR_DEFAULTTOPRIMARY),&mi);
     RECT a=mi.rcWork;HDC dc=GetDC(window);
     float dpi=GetDeviceCaps(dc,LOGPIXELSX)/96.f;ReleaseDC(window,dc);
-    scale=std::min({dpi,(a.right-a.left-6)/float(W),(a.bottom-a.top-6)/float(H)});
+    scale=std::min({dpi*zoomPct/100.f,(a.right-a.left-6)/float(W),(a.bottom-a.top-6)/float(H)});
     if(scale<=0)scale=1;
     int w=px(W),h=px(ui.mini?SMALL:H);
     if(posX==-100000||posY==-100000){posX=a.right-w-22;posY=a.top+22;}
@@ -529,7 +562,7 @@ int popup(){
     }
     sep();
     item(PIN,L"Always on top\tP",ui.pin);item(SMALLER,L"Compact view\tC",ui.mini);item(LIGHT,L"Light theme\tL",ui.light);
-    item(PING,L"5-minute lesson reminders",ui.ping);
+    item(PING,L"Class and exam reminders",ui.ping);item(9876,L"Restore widget size and visibility");
     sep();
     item(PAIR_CODE,L"Copy connection code");
     item(LINK_INFO,ui.offline?L"Link unavailable - details...":service.listener==desktop::invalid?L"Direct sync unavailable...":
@@ -559,6 +592,7 @@ void action(int id){
     if(id==MENU)id=popup();
     switch(id){
     case PIN:ui.pin=!ui.pin;SetWindowPos(window,ui.pin?HWND_TOPMOST:HWND_NOTOPMOST,0,0,0,0,SWP_NOACTIVATE|SWP_NOMOVE|SWP_NOSIZE);settings();break;
+    case 9876:zoomPct=100;SetLayeredWindowAttributes(window,0,255,LWA_ALPHA);place();settings();break;
     case SMALLER:ui.mini=!ui.mini;place();settings();break;
     case LIGHT:ui.light=!ui.light;settings();break;
     case MINIMIZE:ShowWindow(window,SW_MINIMIZE);break;
@@ -596,14 +630,14 @@ void action(int id){
     case EARLIER:scrollBy(-1);break;
     case LATER:scrollBy(1);break;
     case PING:
-        ui.ping=!ui.ping;tray(ui.ping);
+        ui.ping=!ui.ping;tray(true);
         if(ui.ping&&!marked){ui.ping=false;showError("Windows could not start reminders.");}
         settings();updateTime(true);break;
     case HELP:
         MessageBoxW(window,
          L"Open Full app, then select any free slot to add a lesson or exam.\n"
          L"1   Auto     2   Lessons     3   Exams     Ctrl+Enter   Full planner\n"
-         L"Choose Copy sync code in the app toolbar. In Timetable-1.4.html, choose Toolbar and Connect.\n"
+         L"Choose Copy sync code in the app toolbar. In Timetable-2.1.html, choose Toolbar and Connect.\n"
          L"Keep the widget open while editing in the full planner. Ctrl+S saves a full backup.\n"
          L"Press Ctrl+O to link a Timetable JSON backup or portable export.\n"
          L"An exam replaces the full Monday-Sunday week unless you choose the exam dates only option.\n"
@@ -663,7 +697,7 @@ void initTips(){
 }
 int commandAt(LPARAM p){return ui.hit(int(GET_X_LPARAM(p)/scale),int(GET_Y_LPARAM(p)/scale));}
 LRESULT CALLBACK receive(HWND w,UINT msg,WPARAM wp,LPARAM lp){
-    if(restartMessage&&msg==restartMessage){marked=false;tray(ui.ping);return 0;}
+    if(restartMessage&&msg==restartMessage){marked=false;tray(true);return 0;}
     switch(msg){
     case WM_ERASEBKGND:return 1;
     case WM_PAINT:{
@@ -672,6 +706,12 @@ LRESULT CALLBACK receive(HWND w,UINT msg,WPARAM wp,LPARAM lp){
             HDC mem=surface.target(screen,r.right,r.bottom);
             if(!textCache)textCache=std::make_unique<draw::Fonts>();
             {draw::Canvas canvas(mem,scale,*textCache);paint(canvas,ui,plan);
+             if(ui.pressed)for(const auto& b:ui.hits)if(b.id==ui.pressed){
+                Gdiplus::GraphicsPath ring;draw::rect(ring,b.x+1,b.y+1,b.w-2,b.h-2,8);
+                Gdiplus::SolidBrush shade(Gdiplus::Color(59,91,222,170));
+                Gdiplus::Pen outline(draw::rgb(ui.light?0x047857:0x86E6BD),1.5f);
+                canvas.g.FillPath(&shade,&ring);canvas.g.DrawPath(&outline,&ring);
+             }
              if(ui.focus)for(auto& b:ui.hits)if(b.id==ui.focus){
                 Gdiplus::GraphicsPath path;draw::rect(path,b.x+1,b.y+1,b.w-2,b.h-2,8);
                 Gdiplus::Pen pen(draw::rgb(ui.light?0x047857:0x86E6BD),2.f);canvas.g.DrawPath(&pen,&path);
@@ -690,6 +730,7 @@ LRESULT CALLBACK receive(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         }
         break;
     case WM_MOUSEMOVE:{
+        if(wheel.held){wheel.move(int(GET_Y_LPARAM(lp)/scale));return 0;}
         if(modal)return 0;
         int id=commandAt(lp);
         if(id!=ui.hover){ui.hover=id;ui.focus=0;redraw();if(tips)SendMessageW(tips,TTM_POP,0,0);}
@@ -698,12 +739,28 @@ LRESULT CALLBACK receive(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     case WM_MOUSELEAVE:ui.hover=0;redraw();return 0;
     case WM_LBUTTONDOWN:{
         int id=commandAt(lp);
-        if(id){action(id);return 0;}
+        if(wheel.grab(id,int(GET_Y_LPARAM(lp)/scale))||id){
+            ui.pressed=id;SetCapture(w);redraw();UpdateWindow(w);return 0;
+        }
         ReleaseCapture();POINT pt;GetCursorPos(&pt);
         SendMessageW(w,WM_NCLBUTTONDOWN,HTCAPTION,MAKELPARAM(pt.x,pt.y));return 0;}
+    case WM_LBUTTONUP:{
+        if(GetCapture()!=w)return 0;
+        const int hit=ui.pressed;
+        const bool swiped=wheel.release();ui.pressed=0;
+        ReleaseCapture();redraw();
+        if(!swiped&&hit&&hit==commandAt(lp))action(hit);
+        return 0;}
+    case WM_CAPTURECHANGED:
+    case WM_CANCELMODE:
+        if(wheel.held||ui.pressed){ui.pressed=0;wheel.stop();redraw();}
+        break;
     case WM_EXITSIZEMOVE:settings();return 0;
     case WM_CONTEXTMENU:action(MENU);return 0;
     case WM_MOUSEWHEEL:
+        if((GET_KEYSTATE_WPARAM(wp)&MK_CONTROL)&&!modal){
+            zoomPct=std::clamp(zoomPct+(GET_WHEEL_DELTA_WPARAM(wp)>0?5:-5),60,190);place();settings();return 0;
+        }
         if(!ui.mini&&!modal)wheel.input(GET_WHEEL_DELTA_WPARAM(wp));
         return 0;
     case fullapp::SHOW_FULL:
@@ -754,7 +811,7 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE,LPSTR,int){
     wc.hIcon=appIcon;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);
     wc.hIconSm=(HICON)LoadImageW(h,MAKEINTRESOURCEW(101),IMAGE_ICON,GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),LR_DEFAULTCOLOR);
     RegisterClassExW(&wc);
-    window=CreateWindowExW(WS_EX_APPWINDOW,CLASSNAME,L"Timetable 1.4",WS_POPUP|WS_MINIMIZEBOX|WS_SYSMENU,
+    window=CreateWindowExW(WS_EX_APPWINDOW,CLASSNAME,L"Timetable 2.1",WS_POPUP|WS_MINIMIZEBOX|WS_SYSMENU,
                           0,0,W,H,nullptr,nullptr,h,nullptr);
     if(!window){showError("Timetable could not create a desktop window.");Gdiplus::GdiplusShutdown(token);return 1;}
     place(true);initTips();
@@ -766,7 +823,7 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE,LPSTR,int){
             if(!sourcePath.empty()){cachedLink();connectFile(sourcePath,false,true);}
         }
     }
-    tray(ui.ping);updateTime(true);SetTimer(window,2,3000,nullptr);
+    tray(true);updateTime(true);SetTimer(window,2,3000,nullptr);
     if(service.start())SetTimer(window,3,syncInterval,nullptr);
     initMobile();SetTimer(window,6,150,nullptr);
     SetTimer(window,1,1000,nullptr);

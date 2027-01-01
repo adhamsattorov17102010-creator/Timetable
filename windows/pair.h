@@ -24,7 +24,7 @@ void copyCode(HWND owner){
             bool ok=EmptyClipboard()&&SetClipboardData(CF_UNICODETEXT,mem);
             CloseClipboard();
             if(ok){
-                MessageBoxW(owner,L"Open Timetable-1.4.html on this PC, choose Toolbar and Connect, then paste the code. Keep it private.",L"Connection code copied",MB_OK|MB_ICONINFORMATION);
+                MessageBoxW(owner,L"Open Timetable-2.1.html on this PC, choose Toolbar and Connect, then paste the code. Keep it private.",L"Connection code copied",MB_OK|MB_ICONINFORMATION);
                 return;
             }
         }
