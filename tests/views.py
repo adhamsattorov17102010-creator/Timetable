@@ -55,6 +55,8 @@ def testUI(b,k):
     print('Both devices connected')
     add(a,'Class from PC',False,'17:00')
     p.wait_for_function("Object.values(templateA.cellData).some(x=>x.customName==='Class from PC')",timeout=10600)
+    assert p.evaluate('activeViewTab')=='today'
+    p.evaluate("switchWorkspaceTab('matrix')")
     assert p.locator('td[data-event]').filter(has_text='Class from PC').count()==1
     print('14:00-15:30 lesson from PC reached phone')
     if info(p)[2]=='closed':click(p,'#toggleTools')
