@@ -37,6 +37,8 @@ final class Internet {
         box.init(Cipher.DECRYPT_MODE,new SecretKeySpec(key(c),"AES"),new GCMParameterSpec(128,bytes,0,12));
         box.updateAAD(AAD);
         JSONObject data=new JSONObject(new String(box.doFinal(bytes,12,bytes.length-12),UTF_8));
+        Object direct=data.remove("_pair2");
+        if(direct instanceof JSONObject&&c.has("code"))c.put("direct",direct);
         data.getJSONObject("templateA");data.getJSONObject("examState");data.getJSONObject("prefs");
         return data;
     }
@@ -145,7 +147,7 @@ final class Internet {
         }
         JSONArray sets=data.getJSONObject("examState").getJSONArray("sets");
         for(int i=0;i<sets.length();i++)exams+=sets.getJSONObject(i).getJSONObject("cells").length();
-        return result("review").put("revision",tag).put("pc",new JSONObject().put("lessons",lessons).put("exams",exams));
+        return result("review").put("otherData",data).put("revision",tag).put("pc",new JSONObject().put("lessons",lessons).put("exams",exams));
     }
     static JSONObject upload(JSONObject c,String tag,JSONObject data,boolean apply)throws Exception{
         String value=seal(c,data);
@@ -172,7 +174,7 @@ final class Internet {
         if(!dirty||"pc".equals(use))return receive(other,remote,true);
         if(!cfg.has("ancestor"))return review(remote,other);
         JSONObject merged;
-        try{merged=(JSONObject)merge(share(cfg.getJSONObject("ancestor")),share(remote),share(local),0);}
+        try{merged=(JSONObject)merge(share(cfg.optJSONObject("cloudAncestor")==null?cfg.getJSONObject("ancestor"):cfg.getJSONObject("cloudAncestor")),share(remote),share(local),0);}
         catch(Conflict conflict){return review(remote,other);}
         if(equal(merged,share(remote)))return receive(other,remote,!equal(merged,share(local)));
         return upload(c,other,withView(merged,local),!equal(merged,share(local)));

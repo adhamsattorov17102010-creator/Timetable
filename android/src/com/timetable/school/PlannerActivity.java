@@ -50,17 +50,17 @@ public final class PlannerActivity extends Activity {
         cfg.setBlockNetworkLoads(true);
         cfg.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         cfg.setSupportMultipleWindows(false);cfg.setTextZoom(100);
-        browser.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        browser.setOverScrollMode(View.OVER_SCROLL_NEVER);
         browser.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){return true;}
-            @Override public void onPageFinished(WebView v,String url){ready=true;handleWidget();}
+            @Override public void onPageFinished(WebView v,String url){ready=true;motionChanged();handleWidget();}
         });
         browser.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> callback,FileChooserParams p){
                 if(picker!=null)picker.onReceiveValue(null);
                 picker=callback;
                 Intent open=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/json","text/plain","application/octet-stream"});
+                    .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/json","text/plain","application/octet-stream","text/csv","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
                 try{startActivityForResult(open,OPEN);}catch(ActivityNotFoundException ex){picker=null;callback.onReceiveValue(null);say("No file picker is installed");}
                 return true;
             }
@@ -95,11 +95,34 @@ public final class PlannerActivity extends Activity {
         i.removeExtra("exams");
         browser.evaluateJavascript("window.openFromWidget&&openFromWidget("+exams+")",null);
     }
+    private final android.database.ContentObserver animationChange=new android.database.ContentObserver(
+            new android.os.Handler(android.os.Looper.getMainLooper())){
+        @Override public void onChange(boolean selfChange){motionChanged();}
+    };
+    private boolean watchingMotion;
+    private void motionChanged(){
+        if(browser==null||!ready||isDestroyed())return;
+        boolean reduce=!android.animation.ValueAnimator.areAnimatorsEnabled();
+        try{
+            reduce|=android.provider.Settings.Global.getFloat(getContentResolver(),
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f;
+        }catch(SecurityException ignored){}
+        browser.evaluateJavascript("window.ttNativeMotion&&ttNativeMotion("+reduce+")",null);
+    }
     @Override protected void onResume(){
+        motionChanged();
+        try{
+            getContentResolver().registerContentObserver(android.provider.Settings.Global.getUriFor(
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE),false,animationChange);
+            watchingMotion=true;
+        }catch(SecurityException ignored){}
+
         super.onResume();
         if(browser!=null){browser.onResume();if(ready)browser.evaluateJavascript("window.phoneResume&&phoneResume()",null);}
     }
-    @Override protected void onPause(){if(browser!=null)browser.onPause();super.onPause();}
+    @Override protected void onPause(){
+        if(watchingMotion){getContentResolver().unregisterContentObserver(animationChange);watchingMotion=false;}
+        if(browser!=null)browser.onPause();super.onPause();}
     @Override public void onBackPressed(){
         if(!ready){super.onBackPressed();return;}
         browser.evaluateJavascript("window.phoneBack&&phoneBack()",result->{
@@ -113,6 +136,12 @@ public final class PlannerActivity extends Activity {
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(code==201){
+            if(result==RESULT_OK&&data!=null&&browser!=null){
+                String qr=data.getStringExtra("qr");
+                if(qr!=null&&qr.matches("TT2:[IL]:[0-9.]{7,15}"))browser.evaluateJavascript("window.ttScan&&window.ttScan("+org.json.JSONObject.quote(qr)+")",null);
+            }return;
+        }
         Uri uri=result==RESULT_OK&&data!=null?data.getData():null;
         if(uri!=null&&!"content".equals(uri.getScheme()))uri=null;
         if(code==OPEN&&picker!=null){picker.onReceiveValue(uri==null?null:new Uri[]{uri});picker=null;}
@@ -128,7 +157,41 @@ public final class PlannerActivity extends Activity {
             }catch(Exception e){runOnUiThread(()->say("Could not save this file"));}
         });
     }
+    void scan(){
+        if(checkSelfPermission("android.permission.CAMERA")==0)startActivityForResult(new Intent(this,Scanner.class),201);
+        else requestPermissions(new String[]{"android.permission.CAMERA"},202);
+    }
+    @Override public void onRequestPermissionsResult(int code,String[] p,int[] g){
+        super.onRequestPermissionsResult(code,p,g);
+        if(code==202&&g.length>0&&g[0]==0)scan();
+        if(code==203)TimetableWidget.refresh(getApplicationContext());
+    }
     final class Phone{
+        @JavascriptInterface public void scanQR(){runOnUiThread(()->scan());}
+        @JavascriptInterface public void allowAlerts(){
+            runOnUiThread(()->{if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},203);});
+        }
+        @JavascriptInterface public void openRelease(){
+            runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/adhamsattorov17102010-creator/Timetable/releases/latest")));}catch(Exception ignored){say("No browser available");}});
+        }
+        @JavascriptInterface public void checkUpdates(){
+            new Thread(()->{
+                String tag="";
+                try{
+                    java.net.HttpURLConnection con=(java.net.HttpURLConnection)new java.net.URL("https://api.github.com/repos/adhamsattorov17102010-creator/Timetable/releases/latest").openConnection();
+                    con.setConnectTimeout(6000);con.setReadTimeout(6000);con.setInstanceFollowRedirects(false);
+                    con.setRequestProperty("User-Agent","Timetable/2.1");
+                    try(InputStream input=con.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
+                        byte[] b=new byte[8192];int n;
+                        while((n=input.read(b))!=-1&&out.size()<512000)out.write(b,0,n);
+                        String v=new org.json.JSONObject(out.toString("UTF-8")).optString("tag_name");
+                        if(v.matches("v?[0-9.]{1,30}"))tag=v;
+                    }finally{con.disconnect();}
+                }catch(Exception ignored){}
+                String result=tag;
+                runOnUiThread(()->{if(!isDestroyed())browser.evaluateJavascript("window.ttVersion&&window.ttVersion('"+result+"')",null);});
+            }).start();
+        }
         @JavascriptInterface public void wifi(String action,String json){
             if(action==null||json==null||json.length()>6100000)return;
             WifiSync.dispatch(PlannerActivity.this,action,json,result->runOnUiThread(()->{

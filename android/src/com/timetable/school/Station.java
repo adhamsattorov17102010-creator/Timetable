@@ -27,8 +27,11 @@ final class Station {
         cfg.put("localKey",key).put("local",p);
     }
     void accept(JSONObject r)throws Exception{
-        if(r.has("cloudTag")&&cfg.has("cloud"))cfg.getJSONObject("cloud").put("tag",r.getString("cloudTag"));
-        cfg.put("base",r.getString("revision")).put("ancestor",r.getJSONObject("data")).put("dirty",false);
+        if(r.has("cloudTag")&&cfg.has("cloud")){
+            cfg.getJSONObject("cloud").put("tag",r.getString("cloudTag"));cfg.remove("cloudAncestor");
+        }
+        if(r.optBoolean("fallback")&&!cfg.has("cloudAncestor")&&cfg.has("ancestor"))cfg.put("cloudAncestor",cfg.getJSONObject("ancestor"));
+        cfg.put("base",r.getString("revision")).put("ancestor",r.getJSONObject("data")).put("dirty",r.optBoolean("fallback"));
         cfg.remove("review");cfg.remove("pending");
     }
     void pair()throws Exception{
@@ -55,10 +58,21 @@ final class Station {
         }
         req.put("internet",true);
         boolean online=cfg.has("cloud");
-        JSONObject r=online?Internet.sync(cfg,use,expected,false):Peer.ask(cfg,req);
+        JSONObject r;
+        boolean localReview=!use.isEmpty()&&cfg.getJSONObject("review").optBoolean("fallback");
+        if(online&&!localReview){
+            try{r=Internet.sync(cfg,use,expected,false);}
+            catch(java.io.IOException offline){
+                if(!use.isEmpty()||!cfg.has("pin")||!cfg.has("token")||!cfg.has("ancestor"))throw offline;
+                online=false;r=direct(req);
+            }
+        }else if(localReview){online=false;r=direct(req);}
+        else r=Peer.ask(cfg,req);
+        if("ok".equals(r.optString("state"))&&cfg.has("resolution"))r.put("apply",true);
+        if("ok".equals(r.optString("state"))||"review".equals(r.optString("state")))cfg.remove("resolution");
         String state=r.getString("state");
         if("missing".equals(state)&&online){if(cfg.optBoolean("remoteOnly")){cfg=new JSONObject();notice="remoteGone";}else{Internet.off(cfg);notice="gone";}return;}
-        if(!online&&r.has("cloud")&&("ok".equals(state)||"same".equals(state))){
+        if(!online&&!cfg.has("cloud")&&r.has("cloud")&&("ok".equals(state)||"same".equals(state))){
             JSONObject connection=r.getJSONObject("cloud");
             for(String k:new String[]{"tag","access","key"})if(!connection.getString(k).matches("[a-f0-9]{64}"))throw new Exception();
             cfg.put("cloud",connection);r.remove("cloud");
@@ -72,6 +86,13 @@ final class Station {
         notice="";
         if(!cfg.has("last")||System.currentTimeMillis()-cfg.optLong("last")>60000L||"ok".equals(state))
             cfg.put("last",System.currentTimeMillis());
+    }
+    JSONObject direct(JSONObject req)throws Exception{
+        req.put("internet",false).put("fallback",true).put("ancestor",cfg.getJSONObject("ancestor")).put("data",cfg.getJSONObject("local"));
+        JSONObject r=Peer.ask(cfg,req);r.remove("cloud");
+        cfg.put("cloudLast",false);
+        if("ok".equals(r.optString("state"))&&!r.optBoolean("apply")&&!cfg.optBoolean("dirty")&&!req.has("use"))return new JSONObject().put("state","same");
+        return r.put("fallback",true);
     }
     JSONObject run(String cmd,JSONObject arg)throws Exception{
         if(Invitation.handle(this,cmd,arg))return display();
@@ -101,6 +122,13 @@ final class Station {
                 try{
                     if(waiting()&&"confirm".equals(cmd))cfg.put("confirm",true);
                     if(waiting()&&cfg.optBoolean("confirm"))pair();
+                    if(linked()&&"phone".equals(cmd)&&arg.has("resolution")){
+                        JSONObject prior=cfg.optJSONObject("review");
+                        if(prior==null||!prior.getString("revision").equals(arg.optString("revision")))return display();
+                        JSONObject chosen=arg.getJSONObject("resolution");
+                        chosen.getJSONObject("templateA");chosen.getJSONObject("examState");chosen.getJSONObject("prefs");
+                        local(chosen,false);cfg.put("dirty",true).put("resolution",true);
+                    }
                     if(linked())sync(("phone".equals(cmd)||"pc".equals(cmd))?cmd:"",arg.optString("revision",""),"background".equals(cmd));
                 }catch(Exception e){notice="offline";}
             }
@@ -126,12 +154,13 @@ final class Station {
         }
         if(cfg.has("review")){
             JSONObject r=cfg.getJSONObject("review");
+            out.put("otherData",r.optJSONObject("otherData")).put("ancestor",r.optBoolean("fallback")||!cfg.has("cloudAncestor")?cfg.optJSONObject("ancestor"):cfg.optJSONObject("cloudAncestor"));
             out.put("pc",r.getJSONObject("pc")).put("revision",r.getString("revision")).put("first",!cfg.has("base"));
             out.put("error",notice);state="review";
         }
         if(cfg.has("pending")){
             JSONObject r=cfg.getJSONObject("pending");
-            out.put("data",r.getJSONObject("data")).put("revision",r.getString("revision"));state="pending";
+            out.put("via",r.has("cloudTag")?"Windows · Internet":"Windows · Wi-Fi").put("data",r.getJSONObject("data")).put("revision",r.getString("revision"));state="pending";
         }
         return out.put("state",state);
     }

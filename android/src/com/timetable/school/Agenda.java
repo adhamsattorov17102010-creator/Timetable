@@ -86,6 +86,11 @@ final class Agenda {
         }
         for(List<Event> day:exams.values())day.sort(Comparator.comparingInt(x->x.start));
     }
+    JSONObject options(){return obj(obj(data,"prefs"),"tt2");}
+    boolean examOnly(LocalDate date){
+        LocalDate first=parse(options().optString("from")),last=parse(options().optString("until"));
+        return first!=null&&last!=null&&!date.isBefore(first)&&!date.isAfter(last);
+    }
     boolean weekB(LocalDate date){
         JSONObject ab=obj(data,"abState");
         if(!ab.optBoolean("enabled")||data.optJSONObject("templateB")==null)return false;
@@ -95,17 +100,27 @@ final class Agenda {
         return anchor!=null&&Math.round(ChronoUnit.DAYS.between(anchor,date)/7.0)%2!=0;
     }
     List<Event> day(LocalDate date,int mode){
-        if(mode==2||(mode==0&&examWeeks.contains(monday(date))))
+        if(mode==2)
             return exams.getOrDefault(date,Collections.emptyList());
         List<Event> events=new ArrayList<>();
+        if(mode==0)events.addAll(exams.getOrDefault(date,Collections.emptyList()));
         int weekday=date.getDayOfWeek().getValue();
-        if(weekday==6&&!data.optBoolean("showSaturday"))return events;
+        
         String iso=date.toString();
         JSONArray holidays=arr(data,"holidays");
         for(int i=0;i<holidays.length();i++){
             JSONObject h=holidays.optJSONObject(i);
-            if(h!=null&&h.optString("start").compareTo(iso)<=0&&h.optString("end").compareTo(iso)>=0)return events;
+            if(h!=null&&h.optString("start").compareTo(iso)<=0&&h.optString("end").compareTo(iso)>=0){
+                JSONArray slots=arr(h,"study");
+                for(int j=0;j<slots.length();j++){
+                    JSONObject v=slots.optJSONObject(j);if(v==null||v.optInt("day")!=weekday)continue;
+                    Event study=new Event(date,v.optString("subject"),v.optString("room"),minutes(v.optString("start"),-1,false),minutes(v.optString("end"),-1,false),false);
+                    if(study.valid())events.add(study);
+                }
+                events.sort(Comparator.comparingInt(x->x.start));return events;
+            }
         }
+        if((mode==0&&examOnly(date))||(weekday==6&&!data.optBoolean("showSaturday")))return events;
         JSONObject d=obj(data,weekB(monday(date))?"templateB":"templateA");
         JSONArray periods=arr(data,"periods"),rows=arr(d,"scheduleLayout");
         JSONObject changes=obj(obj(obj(data,"weekOverrides"),iso),"cells"),entries=obj(d,"cellData");
