@@ -22,8 +22,8 @@ BEGIN
     DEFPUSHBUTTON "Save",IDOK,181,155,61,20
 END
 1 VERSIONINFO
-FILEVERSION 1,4,0,0
-PRODUCTVERSION 1,4,0,0
+FILEVERSION 2,1,0,0
+PRODUCTVERSION 2,1,0,0
 FILEOS 0x40004
 FILETYPE 0x1
 BEGIN
@@ -33,9 +33,9 @@ BEGIN
   BEGIN
    VALUE "FileDescription", "Timetable"
    VALUE "ProductName", "Timetable"
-   VALUE "FileVersion", "1.4.0"
-   VALUE "ProductVersion", "1.4.0"
-   VALUE "OriginalFilename", "Timetable-1.4.exe"
+   VALUE "FileVersion", "2.1.0"
+   VALUE "ProductVersion", "2.1.0"
+   VALUE "OriginalFilename", "Timetable-2.1.exe"
   END
  END
  BLOCK "VarFileInfo"

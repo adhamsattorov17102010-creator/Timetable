@@ -1,4 +1,4 @@
-# Build and test Timetable 1.4
+# Build and test Timetable 2.1
 
 Run these commands from the repository root on Linux. The browser and Android versions have separate planners. Changes to shared interface behavior should be tested on both.
 
@@ -15,11 +15,11 @@ bash scripts/dependencies.sh windows
 bash scripts/windows.sh
 ```
 
-The outputs are `build/Timetable-1.4.exe` and `build/Timetable-1.4.html`. The Windows resource script embeds the browser planner and WebView2 loader. The application creates its browser connection code on the device.
+If NSIS is installed, the script also creates a per-user installer with a Start menu shortcut. The portable outputs are `build/Timetable-2.1.exe` and `build/Timetable-2.1.html`. The Windows resource script embeds the browser planner and WebView2 loader. The application creates its browser connection code on the device.
 
 ## Android
 
-Use JDK 17, Android SDK Platform 35, Android SDK Build Tools 35.0.0 and zip. Set `ANDROID_HOME` to the SDK folder. Use your own development keystore and a separate private file containing its password, both outside the repository.
+The build script downloads and verifies ZXing Core 3.5.3. Set ZXING to an existing JAR path for an offline build. Use JDK 17, Android SDK Platform 35, Android SDK Build Tools 35.0.0 and zip. Set `ANDROID_HOME` to the SDK folder. Use your own development keystore and a separate private file containing its password, both outside the repository.
 
 ```sh
 export ANDROID_HOME="$HOME/Android/Sdk"
@@ -28,7 +28,7 @@ export KEY_PASSWORD_FILE="$HOME/.android/timetable-dev.pass"
 bash android/build.sh
 ```
 
-The script builds, signs and checks `android/out/Timetable.apk`. The application ID is `com.timetable.school` and the version code is 140. A build signed with a different key cannot update the official app in place. Use an emulator or a separate test device.
+The script builds, signs and checks `android/out/Timetable.apk`. The application ID is `com.timetable.school` and the version code is 210. A build signed with a different key cannot update the official app in place. Use an emulator or a separate test device.
 
 ## Check the official bundle
 

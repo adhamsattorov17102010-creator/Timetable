@@ -15,7 +15,7 @@ struct UI {
     const School* school=nullptr;
     bool daysOnly=false,offline=false,builtIn=false,personal=false;
     View view=View::Auto;
-    int smoothTop=-1;
+    int smoothTop=-1,pull=0,pressed=0;
     int day=-1,week=0,offset=0,hover=0,focus=0;
     vector<Hit> hits;
     vector<int> laterDays;
@@ -135,7 +135,7 @@ template<class C>void paint(C& canvas,UI& ui,const Schedule& s){
     c.clear(edge);c.box(1,1,W-2,ht-2,18,bg);
     // The two offset bars form the hands of a clock in the app mark.
     c.box(16,12,24,24,8,0x8CE4BC);c.line(23,28,23,22,dark,3.4f);c.line(28,28,28,19,dark,3.4f);c.line(33,28,33,24,dark,3.4f);
-    c.text("Timetable 1.4",46,9,96,30,14,fg,true);
+    c.text("Timetable 2.1",46,9,96,30,14,fg,true);
     c.text(hh(ui.now.minute),143,10,53,30,14,dim,true);
     int z=button(PIN,214,ui.pin?"Unpin from top (P)":"Keep on top (P)",ui.pin);
     c.line(209,17,219,17,z,1.5);c.line(211,17,211,22,z,1.4);c.line(217,17,217,22,z,1.4);
@@ -261,7 +261,7 @@ template<class C>void paint(C& canvas,UI& ui,const Schedule& s){
     const int topPixel=ui.smoothTop<0?a.first*43:std::min(ui.smoothTop,a.maxFirst*43);
     if(ui.smoothTop>=0)canvas.beginRows(296+c.top,43*ROWS);
     for(int i=0;i<ROWS+(topPixel%43!=0)&&i+topPixel/43<(int)a.rows.size();i++){
-        int index=a.rows[i+topPixel/43],y=296+i*43-topPixel%43;const auto& item=s[index];
+        int index=a.rows[i+topPixel/43],y=296+i*43-topPixel%43+ui.pull+(int)std::lround(i*std::abs(ui.pull)*.1);const auto& item=s[index];
         bool live=index==l.current&&weekStart+a.day==0,soon=index==l.next&&!now&&weekStart+a.day==l.days;auto type=iconFor(item.name);
         int col=ui.light?mix(colors[type],0x10281D,45):colors[type];if(item.exam)col=ui.light?0xAE441D:0xFFB786;
         if(item.tint>=0)col=ui.light?mix(item.tint,0x0E291A,25):mix(item.tint,0xFFFFFF,46);

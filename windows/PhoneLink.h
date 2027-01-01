@@ -68,7 +68,8 @@ Json exchangeData(const Json& input,const Json& current,Writer write){
     if(!fullProfile(current))return outcome("inactive");
     string hash=version(current),base=field(input,"base"),decision=field(input,"use");
     if(hash.empty())return outcome("invalid");
-    auto review=[&](){return Json{{"state","review"},{"revision",hash},{"pc",counts(current)}};};
+    if(get(input,"fallback")==true&&fullProfile(get(input,"ancestor")))base=version(input["ancestor"]);
+    auto review=[&](){return Json{{"state","review"},{"revision",hash},{"pc",counts(current)},{"otherData",current}};};
     auto give=[&](bool apply){return Json{{"state","ok"},{"revision",hash},{"data",current},{"apply",apply}};};
     if(!decision.empty()&&field(input,"expected")!=hash)return review();
     if(decision=="pc")return give(true);
@@ -217,7 +218,7 @@ struct Link{
         store=std::move(save);
         config=settings.is_object()?settings:Json::object();
         peer=field(config,"peer");if(!validHex(peer,64))peer.clear();
-        if(remoteOnly())psa_crypto_init();else if(linked())start();
+        if(remoteOnly())psa_crypto_init();if(!peer.empty())start();
     }
     void endPair(){pending.clear();code.clear();until=Time{};pairMode=false;}
     bool setPeer(const string& p){
@@ -235,6 +236,11 @@ struct Link{
         if(cmd=="cloudOn"&&linked()){cloud.begin(config,store);return;}
         if(cmd=="cloudOff"){cloud.close(config,store);return;}
         if(cmd=="cloudNow"){cloud.wake();return;}
+        if(cmd.rfind("cloudMerge:",0)==0&&cmd.size()<maxJSON&&safeDepth(cmd.substr(11))){
+            auto pick=parseJSON(cmd.substr(11));
+            if(!cloud.reviewTag.empty()&&field(pick,"revision")==cloud.reviewTag)cloud.picked=get(pick,"resolution");
+            return;
+        }
         if(cmd=="cloudPC"||cmd=="cloudRemote"){cloud.choice=cmd;return;}
         if(cmd=="editing"){hold=Clock::now()+std::chrono::seconds(5);return;}
         if(cmd=="idle"){hold=Time{};return;}
@@ -291,8 +297,18 @@ struct Link{
         if(pairMode&&!accepting())endPair();
         if(invitation.tick(config,store)){
             cloud.reset();peer.clear();endPair();shutdown();failed=false;
+            // New internet invitations also provision a pinned direct route. Only its digest is used for local authentication.
+            if(remoteOnly()&&start()){
+                string secret=wire::secret();
+                if(!secret.empty()){
+                    Json candidate=config;candidate["peer"]=digest(secret);
+                    candidate["cloud"]["direct"]=Json{{"pin",tls->pin},{"token",secret}};
+                    if(store(candidate)){config=std::move(candidate);peer=field(config,"peer");}
+                }
+            }
         }
         if(linked())cloud.tick(config,store,current,write,Clock::now()<hold);
+        if(get(config,"remoteOnly")==true&&!config.contains("cloud")&&!peer.empty()){setPeer("");shutdown();}
         bool finish=false;
         {
             std::unique_lock<std::mutex> lock(guard);

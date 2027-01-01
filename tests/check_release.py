@@ -8,8 +8,8 @@ from zipfile import ZipFile
 from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
-BUNDLE = ROOT / "downloads/Timetable-1.4.zip"
-EXPECTED_SHA = "fc8aa80743eb533c33a5a509751efc0ce8b2329feabbda92661b6390256de702"
+BUNDLE = ROOT / "downloads/Timetable-2.1.zip"
+EXPECTED_SHA = "735e3ce3e6fb221e0f97d592c727332e498ef9461685e88512671c1e92bcb898"
 
 
 def check(condition, message):
@@ -40,23 +40,23 @@ def main():
     check("pairedKey[65]={};" in (ROOT / "windows/pairing.h").read_text(), "Unexpected pairing state")
     manifest = ElementTree.parse(ROOT / "android/AndroidManifest.xml").getroot()
     check(manifest.get("package") == "com.timetable.school", "Wrong Android package")
-    check(manifest.get("{http://schemas.android.com/apk/res/android}versionCode") == "140", "Wrong version")
+    check(manifest.get("{http://schemas.android.com/apk/res/android}versionCode") == "210", "Wrong version")
 
     bundle_hash = hashlib.sha256(BUNDLE.read_bytes()).hexdigest()
     check(bundle_hash == EXPECTED_SHA, "Release ZIP has changed")
     with ZipFile(BUNDLE) as archive:
-        members = {"Timetable-1.4." + ext for ext in ("exe", "html", "apk")} | {"Start-here.txt", "Notices.txt"}
+        members = {"Timetable-2.1." + ext for ext in ("exe", "html", "apk")} | {"Start-here.txt", "Notices.txt", "Timetable-2.1-Setup.exe"}
         check(len(archive.namelist()) == len(members) and set(archive.namelist()) == members, "Unexpected release files")
         check(archive.testzip() is None, "Damaged release")
-        check(archive.read("Timetable-1.4.html") == web, "Mismatched web app")
-        exe = archive.read("Timetable-1.4.exe")
+        check(archive.read("Timetable-2.1.html") == web, "Mismatched web app")
+        exe = archive.read("Timetable-2.1.exe")
         check(exe.startswith(b"MZ") and web in exe and starter.strip() in exe, "Windows assets differ")
-        with ZipFile(io.BytesIO(archive.read("Timetable-1.4.apk"))) as apk:
+        with ZipFile(io.BytesIO(archive.read("Timetable-2.1.apk"))) as apk:
             check(apk.testzip() is None, "Damaged Android app")
             check(apk.read("assets/starter.json") == starter, "Android starter differs")
             check(apk.read("assets/planner.html") == phone, "Android HTML differs")
         check(archive.read("Notices.txt") == (ROOT / "docs/Third-party-notices.txt").read_bytes(), "Notices differ")
-    print("Timetable 1.4 passed. All three clients share an empty starter schedule.")
+    print("Timetable 2.1 passed. All three clients share an empty starter schedule.")
     print("SHA-256", bundle_hash)
 
 

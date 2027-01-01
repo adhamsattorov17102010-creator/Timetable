@@ -119,6 +119,10 @@ final class Invitation {
             JSONObject paired=new JSONObject().put("cloud",cloud).put("remoteOnly",true).put("linked",true)
                 .put("cloudLast",true).put("last",System.currentTimeMillis()).put("dirty",!same)
                 .put("local",local).put("localKey",Station.signature(local));
+            JSONObject direct=p.optJSONObject("direct");
+            if(direct!=null&&direct.optString("pin").matches("[a-f0-9]{64}")&&direct.optString("token").matches("[a-f0-9]{64}")){
+                paired.put("pin",direct.getString("pin")).put("token",direct.getString("token")).put("host","");
+            }
             if(!same)paired.put("review",Internet.review(remote,tag));
             st.cfg=paired;
             if(same)st.accept(Internet.receive(tag,remote,false));

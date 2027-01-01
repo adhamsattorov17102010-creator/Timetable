@@ -10,5 +10,6 @@
         <TextView android:id="@+id/subject" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="22sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:text="Timetable" android:textColor="#F1FFF9"/>
         <TextView android:id="@+id/timing" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:layout_marginTop="2dp" android:maxLines="1" android:ellipsize="end" android:textColor="#C3DED1" android:text="Tap to open your planner"/>
     </LinearLayout>
+    <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="5dp" android:max="100" android:progressTint="#89F2C0" android:progressBackgroundTint="#325647"/>
     <TextView android:id="@+id/following" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:paddingVertical="2dp" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:textColor="#A5DAC8" android:text="Lessons and exams"/>
 </LinearLayout>

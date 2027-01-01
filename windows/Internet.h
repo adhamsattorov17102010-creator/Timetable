@@ -9,7 +9,7 @@ struct Cloud {
     std::shared_ptr<Job> job;
     Time next{},scan{};
     string error,reviewTag,reviewVersion;
-    Json remote;
+    Json remote,picked;
     bool refresh=false;
     long long last=0;
     void reset(){
@@ -35,7 +35,10 @@ struct Cloud {
         const auto& c=cfg["cloud"];
         Json s={{"on",true},{"active",yes(c,"issued")},{"busy",(bool)job},{"last",last},{"error",error},
           {"closing",yes(c,"closing")},{"created",c.contains("tag")},{"review",!reviewTag.empty()}};
-        if(!reviewTag.empty())s["other"]=counts(remote);
+        if(!reviewTag.empty()){
+            s["other"]=counts(remote);s["otherData"]=remote;s["revision"]=reviewTag;
+            if(c.contains("ancestor"))s["ancestor"]=c["ancestor"];
+        }
         return s;
     }
     void close(Json& cfg,Save store){
@@ -61,14 +64,16 @@ struct Cloud {
         next=Clock::now()+std::chrono::seconds(16);scan=Time{};
     }
     void record(Json& cfg,Save store,const string& tag,const Json& snapshot){
-        auto c=cfg["cloud"];c["tag"]=tag;c["base"]=version(snapshot);c["ancestor"]=snapshot;
+        auto c=cfg["cloud"];c.erase("direct");c["tag"]=tag;c["base"]=version(snapshot);c["ancestor"]=snapshot;
         if(save(cfg,store,std::move(c))){contact();reviewTag.clear();reviewVersion.clear();remote=Json();}
         else delay("storage");
     }
     void queue(const Json& c,const string& op,const string& tag,const Json& data=Json()){
         Json msg={{"op",op},{"access",field(c,"access")},{"edition",edition},{"match",tag}};
         if(op=="create"||op=="put"){
-            string raw=jsonText(data);
+            Json envelope=data;
+            if(op=="create"&&c.contains("direct"))envelope["_pair2"]=c["direct"];
+            string raw=jsonText(envelope);
             if(raw.size()>1049900){delay("tooBig",45);return;}
             string text=wire::seal(field(c,"key"),raw);
             if(text.empty()){delay("storage");return;}
@@ -115,7 +120,7 @@ struct Cloud {
         if(digest(sealed)!=tag){delay("invalid");return;}
         auto raw=wire::openBox(field(c,"key"),sealed);
         if(raw.empty()||!safeDepth(raw)){delay("invalid");return;}
-        auto data=parseJSON(raw);
+        auto data=parseJSON(raw);if(data.is_object())data.erase("_pair2");
         if(!fullProfile(data)||!get(data,"templateA").is_object()){delay("invalid");return;}
         if(yes(c,"closing")){
             c["tag"]=tag;
@@ -138,6 +143,16 @@ struct Cloud {
         if(job){
             if(!job->finished.load()||(held&&job->op=="get"))return;
             finish(cfg,store,current,write);return;
+        }
+        if(picked.is_object()&&!held){
+            Json selected=std::move(picked);picked=Json();
+            if(!reviewTag.empty()&&version(current)==reviewVersion){
+                Json req={{"data",selected},{"use","phone"},{"expected",reviewVersion}};
+                Json reply=exchangeData(req,current,write);
+                if(field(reply,"state")=="ok"){queue(cfg["cloud"],"put",reviewTag,selected);reviewTag.clear();}
+                else delay("storage");
+            }else {reviewTag.clear();refresh=true;wake();}
+            return;
         }
         if(!choice.empty()&&!held){
             bool local=choice=="cloudPC";choice.clear();

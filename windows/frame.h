@@ -10,7 +10,7 @@ bool ready=false,closing=false,comOK=false;
 const UINT TO_WIDGET=WM_APP+171,EXIT_APP=WM_APP+172,FAILED_RUNTIME=WM_APP+173,
            COPY_CODE=WM_APP+174,SHOW_FULL=WM_APP+175,ABORT_CLOSE=WM_APP+176;
 const wchar_t frameClass[]=L"Timetable.Window.Release1";
-const wchar_t frameTitle[]=L"Timetable 1.4";
+const wchar_t frameTitle[]=L"Timetable 2.1";
 wstring address;
 bool local(const wstring& u){return u==address||u.find(address+L"#")==0;}
 void activate(HWND w){
@@ -18,6 +18,11 @@ void activate(HWND w){
     if(IsIconic(w))ShowWindow(w,SW_RESTORE);
     else if(!IsWindowVisible(w))ShowWindow(w,SW_SHOWNORMAL);
     SetForegroundWindow(w);
+}
+void updateMotion(){
+    BOOL enabled=TRUE;
+    if(view&&ready&&SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION,0,&enabled,0))
+        view->ExecuteScript(enabled?L"window.ttNativeMotion&&ttNativeMotion(false)":L"window.ttNativeMotion&&ttNativeMotion(true)",nullptr);
 }
 void bounds(){
     if(!frame||!ctrl)return;
@@ -73,7 +78,7 @@ struct WebMessage: TT_CALLBACK(ICoreWebView2WebMessageReceivedEventHandler){
         return S_OK;
     }
     if(m==L"loaded"){
-        ready=true;KillTimer(frame,1);bounds();
+        ready=true;KillTimer(frame,1);bounds();updateMotion();
         ctrl->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
     }else if(m==L"widget")PostMessageW(frame,TO_WIDGET,0,0);
     else if(m==L"code")PostMessageW(frame,COPY_CODE,0,0);
@@ -169,6 +174,7 @@ LRESULT CALLBACK frameProc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         EndPaint(w,&ps);return 0;
     }
     case WM_ERASEBKGND:return 1;
+    case WM_SETTINGCHANGE:updateMotion();break;
     case WM_SIZE:bounds();return 0;
     case WM_GETMINMAXINFO:{
         auto info=(MINMAXINFO*)lp;info->ptMinTrackSize.x=520;info->ptMinTrackSize.y=410;return 0;}
