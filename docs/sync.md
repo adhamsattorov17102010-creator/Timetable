@@ -28,7 +28,13 @@ Open the Windows app and choose **Toolbar → Copy HTML code**. Open the local H
 
 - Finish any open edit. Reopen Timetable on Android to run a fresh check if background activity was delayed.
 - For internet sync, check **Last contact** and use **Sync now**. For a local pairing, check that both devices still share the hotspot.
-- If two edits conflict, review the copies before selecting the whole timetable to keep. Your current view, selected week and toolbar pin stay local to each device.
-- Export a backup before clearing app data or uninstalling. Sync keeps the most recent shared state and does not provide a history of old versions.
+- If two edits conflict, use **Review individual changes** to combine independent edits and choose which version of each lesson to keep. Your current view, selected week and toolbar pin stay local to each device.
+- Export a backup before clearing app data or uninstalling. The service stores the latest copy. **Tools → History** keeps local snapshots for 30 days when storage is available.
 
 When reporting a problem, include the app version, device type, connection method and steps to reproduce it. Omit connection codes, private schedules, backups and device credentials.
+
+## Internet and local fallback
+
+For new internet pairs in 2.0 and later, the Windows app also sets up a local connection during the first exchange. If a request cannot reach the service, Android tries that connection on the same Wi-Fi or hotspot. Changes can then reconcile online after connectivity returns. Local discovery needs both devices awake and reachable. Older internet-only pairings may need to be linked again to set up the local connection.
+
+For an entirely offline connection, choose **Hotspot or Wi-Fi**. Android can also scan the QR code displayed alongside the Windows address. Confirm the second code on both devices.
