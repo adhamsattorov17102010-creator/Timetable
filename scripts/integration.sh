@@ -13,3 +13,6 @@ python3 tests/views.py
 TIMETABLE_MANUAL=1 python3 tests/views.py
 python3 tests/functionality.py
 python3 tests/scroll.py
+python3 tests/holidays.py
+
+python3 tests/touch.py
