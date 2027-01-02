@@ -1,1 +1,5 @@
-<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/timetable" android:inset="21dp"/>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M39,49 L39,65 M54,38 L54,65 M69,55 L69,65"
+        android:strokeColor="#0D3026" android:strokeWidth="10" android:strokeLineCap="round"/>
+</vector>
