@@ -166,7 +166,7 @@ const wchar_t* CACHE=L"\\linked.json";
 bool exists(const wstring& path){return GetFileAttributesW(path.c_str())!=INVALID_FILE_ATTRIBUTES;}
 bool myFile(){return !folder.empty()&&exists(folder+SAVED);}
 ULONGLONG lastHTML=0;
-UINT syncInterval=55;
+UINT syncInterval=10;
 void closePlanner(){
     lastHTML=0;
     if(service.listener!=desktop::invalid){
@@ -252,7 +252,10 @@ void openPlanner(){
     if(!service.start()||!SetTimer(window,3,syncInterval,nullptr)){
         closePlanner();showError("The local connection is unavailable. Close another running copy of Timetable, then restart the widget.");return;
     }
+    // Wake the GUI on loopback activity. The timer remains a fallback.
+    service.notify(window);
     if(!fullapp::open())fullapp::fallback();
+    session.prepare(htmlTemplate);
 }
 bool saveCurrentPlan(const Json& next,School&& fresh,View mode){
             if(!storePersonal(next))return false;
@@ -320,7 +323,7 @@ void info(){
         text+="\n\nSave changes to this same file in the planner, or select another export with Ctrl+O.";
     }
     if(ui.school)text+="\n\n"+string(ui.view==View::Lessons?"Lessons mode shows classes even during exam weeks.":ui.view==View::Exams?"Exams mode shows dated papers only.":"Auto follows the exam calendar.");
-    text+="\n\n"+string(service.listener==desktop::invalid?"Direct HTML sync unavailable. Restart this widget.":lastHTML&&GetTickCount64()-lastHTML<10000?"Connected to Timetable-2.1.html on this PC.":"Ready to sync. Open the matching Timetable-2.1.html on this PC.");
+    text+="\n\n"+string(service.listener==desktop::invalid?"Direct HTML sync unavailable. Restart this widget.":lastHTML&&GetTickCount64()-lastHTML<10000?"Connected to Timetable-2.2.html on this PC.":"Ready to sync. Open the matching Timetable-2.2.html on this PC.");
     MessageBoxW(window,wide(text).c_str(),L"Timetable | Connection",MB_OK|MB_ICONINFORMATION);
 }
 bool fileStamp(const wstring& path,WIN32_FILE_ATTRIBUTE_DATA& stamp){
@@ -637,7 +640,7 @@ void action(int id){
         MessageBoxW(window,
          L"Open Full app, then select any free slot to add a lesson or exam.\n"
          L"1   Auto     2   Lessons     3   Exams     Ctrl+Enter   Full planner\n"
-         L"Choose Copy sync code in the app toolbar. In Timetable-2.1.html, choose Toolbar and Connect.\n"
+         L"Choose Copy sync code in the app toolbar. In Timetable-2.2.html, choose Toolbar and Connect.\n"
          L"Keep the widget open while editing in the full planner. Ctrl+S saves a full backup.\n"
          L"Press Ctrl+O to link a Timetable JSON backup or portable export.\n"
          L"An exam replaces the full Monday-Sunday week unless you choose the exam dates only option.\n"
@@ -763,6 +766,12 @@ LRESULT CALLBACK receive(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         }
         if(!ui.mini&&!modal)wheel.input(GET_WHEEL_DELTA_WPARAM(wp));
         return 0;
+    case desktop::Server::WAKE:
+        if(!modal)pumpPlanner();
+        return 0;
+    case WM_APP+199:
+        initTips();tray(true);updateTime(true);initMobile();
+        SetTimer(window,6,150,nullptr);return 0;
     case fullapp::SHOW_FULL:
         if(!modal)openPlanner();
         if(!fullapp::frame&&!IsWindowVisible(window))fullapp::activate(window);
@@ -778,8 +787,9 @@ LRESULT CALLBACK receive(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         }
         if(wp==3&&!modal){
             pumpPlanner();
-            UINT interval=fullapp::frame?35:(lastHTML&&GetTickCount64()-lastHTML<10000?55:200);
-            for(const auto& c:service.clients)if(c.s!=desktop::invalid){interval=16;break;}
+            bool launching=fullapp::frame&&!fullapp::ready;
+            UINT interval=launching?10:fullapp::frame?35:(lastHTML&&GetTickCount64()-lastHTML<10000?55:200);
+            for(const auto& c:service.clients)if(c.s!=desktop::invalid){interval=launching?10:16;break;}
             if(interval!=syncInterval&&SetTimer(window,3,interval,nullptr))syncInterval=interval;
         }
         if(wp==2&&!modal&&ui.school&&!sourcePath.empty())connectFile(sourcePath,false,false);
@@ -811,10 +821,10 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE,LPSTR,int){
     wc.hIcon=appIcon;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);
     wc.hIconSm=(HICON)LoadImageW(h,MAKEINTRESOURCEW(101),IMAGE_ICON,GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),LR_DEFAULTCOLOR);
     RegisterClassExW(&wc);
-    window=CreateWindowExW(WS_EX_APPWINDOW,CLASSNAME,L"Timetable 2.1",WS_POPUP|WS_MINIMIZEBOX|WS_SYSMENU,
+    window=CreateWindowExW(WS_EX_APPWINDOW,CLASSNAME,L"Timetable 2.2",WS_POPUP|WS_MINIMIZEBOX|WS_SYSMENU,
                           0,0,W,H,nullptr,nullptr,h,nullptr);
     if(!window){showError("Timetable could not create a desktop window.");Gdiplus::GdiplusShutdown(token);return 1;}
-    place(true);initTips();
+    place(true);
     updateTime(true);
     if(!startLocal){
         if(!startPersonal||!loadPersonal()){
@@ -823,11 +833,13 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE,LPSTR,int){
             if(!sourcePath.empty()){cachedLink();connectFile(sourcePath,false,true);}
         }
     }
-    tray(true);updateTime(true);SetTimer(window,2,3000,nullptr);
+    SetTimer(window,2,3000,nullptr);
     if(service.start())SetTimer(window,3,syncInterval,nullptr);
-    initMobile();SetTimer(window,6,150,nullptr);
+    // Start creating WebView2 before opening the phone sync store.
+    
     SetTimer(window,1,1000,nullptr);
     PostMessageW(window,fullapp::SHOW_FULL,0,0);
+    PostMessageW(window,WM_APP+199,0,0);
     MSG msg{};while(GetMessageW(&msg,nullptr,0,0)>0){TranslateMessage(&msg);DispatchMessageW(&msg);}
     surface.reset();textCache.reset();Gdiplus::GdiplusShutdown(token);if(fullapp::comOK)CoUninitialize();return 0;
 }

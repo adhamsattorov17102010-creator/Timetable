@@ -135,7 +135,7 @@ template<class C>void paint(C& canvas,UI& ui,const Schedule& s){
     c.clear(edge);c.box(1,1,W-2,ht-2,18,bg);
     // The two offset bars form the hands of a clock in the app mark.
     c.box(16,12,24,24,8,0x8CE4BC);c.line(23,28,23,22,dark,3.4f);c.line(28,28,28,19,dark,3.4f);c.line(33,28,33,24,dark,3.4f);
-    c.text("Timetable 2.1",46,9,96,30,14,fg,true);
+    c.text("Timetable 2.2",46,9,96,30,14,fg,true);
     c.text(hh(ui.now.minute),143,10,53,30,14,dim,true);
     int z=button(PIN,214,ui.pin?"Unpin from top (P)":"Keep on top (P)",ui.pin);
     c.line(209,17,219,17,z,1.5);c.line(211,17,211,22,z,1.4);c.line(217,17,217,22,z,1.4);

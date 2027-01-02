@@ -75,9 +75,9 @@ struct Client{
     Socket s=invalid;string in,out;size_t sent=0,body=0,expected=0;string route;
     Clock::time_point created;
     void clear(){drop(s);*this=Client{};}
-    void reply(int status,const string& data="",bool html=false){
+    void reply(int status,const string& data="",bool html=false,bool asset=false){
         out=string("HTTP/1.1 ")+to_string(status)+(status==200?" OK":" Error")+
-            "\r\nContent-Type: "+(html?"text/html; charset=utf-8":"application/json; charset=utf-8")+
+            "\r\nContent-Type: "+(html?"text/html; charset=utf-8":asset?"text/plain; charset=utf-8":"application/json; charset=utf-8")+
             "\r\nContent-Length: "+to_string(data.size())+
             "\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff"
             "\r\nX-Frame-Options: DENY"+
@@ -122,6 +122,9 @@ struct Client{
         }
         const string& path=direct?channel:prefix;
         if(!direct&&req=="GET "+prefix+" HTTP/1.1")route="page";
+        else if(!direct&&req=="GET "+prefix+"tool-excel HTTP/1.1")route="excel";
+        else if(!direct&&req=="GET "+prefix+"tool-capture HTTP/1.1")route="capture";
+        else if(!direct&&req=="GET "+prefix+"tool-fonts HTTP/1.1")route="fonts";
         else if(req=="GET "+path+"state HTTP/1.1")route="state";
         else if(req=="GET "+path+"data HTTP/1.1")route="data";
         else if(req=="POST "+path+"save HTTP/1.1"&&(direct||h["ORIGIN"]=="http://"+host)&&
@@ -137,6 +140,14 @@ struct Client{
 };
 struct Server{
     Socket listener=invalid;string host,prefix,salt,channel;Client clients[5];
+#ifdef _WIN32
+    HWND messages=nullptr;
+    static constexpr UINT WAKE=WM_APP+198;
+    void notify(HWND target){
+        messages=target;
+        if(listener!=invalid)WSAAsyncSelect(listener,target,WAKE,FD_ACCEPT);
+    }
+#endif
     string url()const{return "http://"+host+prefix;}
     void closeAll(){
         for(auto& c:clients)c.clear();
@@ -186,7 +197,12 @@ struct Server{
         for(auto& c:clients)if(c.s==invalid){
             Socket socketIn=accept(listener,nullptr,nullptr);
             if(socketIn==invalid)break;
-            if(nonblock(socketIn)){c.s=socketIn;c.created=Clock::now();}
+            if(nonblock(socketIn)){
+                c.s=socketIn;c.created=Clock::now();
+#ifdef _WIN32
+                if(messages)WSAAsyncSelect(c.s,messages,WAKE,FD_READ|FD_WRITE|FD_CLOSE);
+#endif
+            }
             else drop(socketIn);
         }
         for(auto& c:clients){
@@ -216,10 +232,31 @@ struct Server{
     }
 };
 struct Session{
+    // The full document stays portable. The app serves its optional tools
+    // only under this session's private page prefix, never over device sync.
+    map<string,string> tools;
+    void prepare(string& html){
+        if(!tools.empty()||html.empty())return;
+        auto take=[&](const string& id,const string& key,const string& endTag){
+            size_t tag=html.find("id=\""+id+"\"");
+            if(tag==string::npos)return;
+            size_t start=html.find('>',tag);if(start==string::npos)return;
+            size_t end=html.find(endTag,++start);if(end==string::npos||end==start)return;
+            tools[key]=html.substr(start,end-start);
+            html.erase(start,end-start);
+        };
+        take("twExcel","excel","</script>");
+        take("timetable-image-export-runtime","capture","</script>");
+        take("ttExtraFonts","fonts","</style>");
+    }
     int revision=1;
     Json state(View v)const{return Json{{"revision",revision},{"view",viewName(v)}};}
-    template<class F>void request(Client& c,const string& data,const string& html,const Json& profile,View& view,F write,bool choose=false){
-        if(c.route=="page"){c.reply(200,render(html,profile,revision,view),true);return;}
+    template<class F>void request(Client& c,const string& data,string& html,const Json& profile,View& view,F write,bool choose=false){
+        if(c.route=="page"){prepare(html);c.reply(200,render(html,profile,revision,view),true);return;}
+        if(!c.direct){
+            auto a=tools.find(c.route);
+            if(a!=tools.end()){c.reply(200,a->second,false,true);return;}
+        }
         if(c.route=="state"||c.route=="data"){
             Json output=state(view);
             if(c.direct||c.route=="data"){
