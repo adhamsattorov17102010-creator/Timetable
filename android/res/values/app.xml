@@ -1,4 +1,5 @@
 <resources>
+    <string name="today_about">Scroll through all of today’s lessons, exams and holiday study sessions.</string>
     <string name="widget_about">See your current and next lesson or exam. Tap the mode to switch schedules.</string>
     <style name="PlannerTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#091711</item>
