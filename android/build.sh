@@ -11,8 +11,9 @@ mkdir -p out/generated out/classes out/dex
 ZXING=${ZXING:-"$PWD/out/core.jar"}
 if [ ! -f "$ZXING" ]; then curl -fLsS https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar -o "$ZXING"; fi
 echo "8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82  $ZXING" | sha256sum -c -
+python3 pack.py
 "$BT/aapt2" compile --dir res -o out/res.zip
-"$BT/aapt2" link -o out/base.apk -I "$API" --manifest AndroidManifest.xml -A assets --java out/generated out/res.zip
+"$BT/aapt2" link -o out/base.apk -I "$API" --manifest AndroidManifest.xml -A out/packed --java out/generated out/res.zip
 if test -n "${ECJ:-}"; then
     java -jar "$ECJ" -proc:none -1.8 -encoding UTF-8 -warn:none -cp "$API:$ZXING" -d out/classes $(find src out/generated -name '*.java')
 else
