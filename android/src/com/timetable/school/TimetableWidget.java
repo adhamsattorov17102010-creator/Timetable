@@ -66,7 +66,10 @@ public final class TimetableWidget extends AppWidgetProvider {
         }catch(Exception e){return;}
         LocalDateTime now=LocalDateTime.now();
         LocalDate today=now.toLocalDate();
-        int minute=now.getHour()*60+now.getMinute(), boundary=1440;
+        int minute=now.getHour()*60+now.getMinute();
+        int[] todayIds=mgr.getAppWidgetIds(new ComponentName(c,TodayWidget.class));
+        boolean noWidgets=ids.length==0&&todayIds.length==0;
+        int boundary=TodayWidget.render(c,mgr,todayIds,book,today,minute);
         JSONObject opt=book.options();
         boolean uz="uz".equals(opt.optString("lang"));
         long alertAt=Reminder.refresh(c,book,now);
@@ -76,7 +79,9 @@ public final class TimetableWidget extends AppWidgetProvider {
             view.setTextViewText(R.id.mode,(uz?new String[]{"Avto","Dars","Imtihon"}[mode]:Agenda.MODES[mode])+"  ›");
             view.setContentDescription(R.id.mode,Agenda.MODES[mode]+". Tap to switch timetable mode.");
             view.setOnClickPendingIntent(R.id.mode,signal(c,MODE,id));
+            String pause=mode==2?"":book.holiday(today);
             List<Agenda.Event> list=book.next(today,minute,mode);
+            if(!pause.isEmpty()&&!list.isEmpty()&&!today.equals(list.get(0).day))list=Collections.emptyList();
             String label="TIMETABLE",title=mode==2?"No upcoming exams":"No events scheduled";
             String timing="Tap to open your timetable",next=mode==2?"Switch to Lessons for your classes":"Plan your week";
             boolean openExams=mode==2;
@@ -91,6 +96,11 @@ public final class TimetableWidget extends AppWidgetProvider {
             view.setViewVisibility(R.id.following,mini?8:0);
             view.setViewVisibility(R.id.progress,8);
             if(uz){title=mode==2?"Imtihonlar yo‘q":"Darslar yo‘q";timing="Jadvalni ochish";next="Timetable";}
+            if(!pause.isEmpty()&&list.isEmpty()){
+                title=pause;label=uz?"BUGUN":"TODAY";
+                timing=uz?"Darslar to‘xtatilgan":"Regular lessons paused";
+                next=uz?"Jadvalni ochish  ›":"Open full timetable  ›";
+            }
             if(!list.isEmpty()){
                 Agenda.Event first=list.get(0);
                 boolean ongoing=first.live(today,minute);
@@ -129,8 +139,8 @@ public final class TimetableWidget extends AppWidgetProvider {
         AlarmManager alarm=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
         if(alarm!=null){
             PendingIntent event=signal(c,REFRESH,0);
-            if(ids.length==0&&alertAt==Long.MAX_VALUE){alarm.cancel(event);return;}
-            if(alertAt<=at||ids.length==0)alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,Math.max(alertAt,System.currentTimeMillis()+1500),event);
+            if(noWidgets&&alertAt==Long.MAX_VALUE){alarm.cancel(event);return;}
+            if(alertAt<=at||noWidgets)alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,Math.max(alertAt,System.currentTimeMillis()+1500),event);
             else alarm.set(AlarmManager.RTC,Math.max(at,System.currentTimeMillis()+1500),event);
         }
     }

@@ -77,7 +77,10 @@ def app(b,k):
   print('Widget switch, recovery and close while saving OK')
 def phone(b,k):
  t=load(b,k,'phone')
+ assert info(t)[1]=='today' and info(t)[3]==0
+ t.evaluate("switchWorkspaceTab('matrix')")
  assert info(t)[3]==0
+ t.evaluate("switchWorkspaceTab('today')")
  click(t,'#toggleTools');click(t,'#pinTools')
  mode(t,True)
  add(t,'New exam',True)

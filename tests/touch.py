@@ -1,4 +1,4 @@
-"""Headless input regression test for Timetable 2.1."""
+"""Headless input regression test for Timetable 2.2."""
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright

@@ -7,7 +7,8 @@
 <p align="center">Plan a school week, switch to exams, and see your next class at a glance.</p>
 
 <p align="center">
-  <strong><a href="https://github.com/adhamsattorov17102010-creator/Timetable/raw/refs/heads/main/downloads/Timetable-2.1.zip">Download Timetable 2.1</a></strong>
+  <strong><a href="https://github.com/adhamsattorov17102010-creator/Timetable/releases/download/v2.2/Timetable-2.2.exe">Download for Windows</a></strong>
+  &nbsp; · &nbsp; <strong><a href="https://github.com/adhamsattorov17102010-creator/Timetable/releases/download/v2.2/Timetable-2.2.apk">Download for Android</a></strong>
   &nbsp; · &nbsp; <a href="docs/sync.md">Pair your devices</a>
   &nbsp; · &nbsp; <a href="docs/build.md">Build from source</a>
 </p>
@@ -16,7 +17,14 @@
 
 *The preview uses example classes. Your first timetable opens empty, with subject options, categories and themes ready to use.*
 
-## New in 2.1
+## New in 2.2
+
+- **Today widget for Android** lists the full day in order, including past classes, live sessions, exams and self-study. Long days scroll. Touch and hold an empty area of the home screen, choose **Widgets → Timetable** and drag **Timetable · Today** into place. Resize it to see more rows. Tap the date or a row to open Today. The compact widget remains available.
+- **Faster startup** opens Today directly on Android. Windows starts its full view before initializing phone sync. Both clients load spreadsheet import, screenshot export and alternate fonts only when needed. Those tools remain available offline.
+- **Sharper icons** use an adaptive Android vector, an SVG within the app and a Windows icon with separate sizes for different displays.
+- **Holidays** pause weekly lessons and date-specific lesson edits from the first through the last selected day. Self-study sessions and dated exams stay visible. Removing a holiday restores the regular schedule.
+
+## Included from 2.1
 
 - **Press feedback** starts as soon as you press a button or card with a finger, mouse or keyboard.
 - **Scrolling** uses lightly damped springs at the edges. Pull the list, catch it as it returns and flick it in either direction.
@@ -35,29 +43,20 @@ Choose **Toolbar → Tools → Holidays → Choose holiday dates**. Enter the st
 
 ## Get started
 
-Extract the [official ZIP](downloads/Timetable-2.1.zip) and choose the file for your device.
-
-| Platform | File | Getting started |
+| Platform | Download | Getting started |
 | --- | --- | --- |
-| Windows 10 or 11 | `Timetable-2.1.exe` | Run **Timetable-2.1-Setup.exe** for a Start menu shortcut, or use the portable app. Use the full planner or switch to the compact desktop widget. The full planner needs Microsoft Edge WebView2 Runtime. |
-| Android 8 or later | `Timetable-2.1.apk` | Install the app on your phone. To update an existing official installation, install over it to keep local data. |
-| Browser | `Timetable-2.1.html` | Open the file locally. You can use it offline or connect it to the Windows app on the same computer. |
-
-The Windows app and installer are unsigned. Windows may show a publisher warning. The ZIP includes setup instructions and third-party notices.
+| Windows 10 or 11 | [Timetable-2.2.exe](https://github.com/adhamsattorov17102010-creator/Timetable/releases/download/v2.2/Timetable-2.2.exe) | Close the previous version and open the portable app. The full planner needs Microsoft Edge WebView2 Runtime. Windows may show a publisher warning because the file is unsigned. |
+| Android 8 or later | [Timetable-2.2.apk](https://github.com/adhamsattorov17102010-creator/Timetable/releases/download/v2.2/Timetable-2.2.apk) | Install over your existing official app to retain local data. |
+| Browser | [Timetable.html](https://github.com/adhamsattorov17102010-creator/Timetable/raw/refs/heads/main/web/Timetable.html) | Save and open the file locally. Browser storage can depend on the file path. Back up your schedule before changing paths. |
 
 <details>
-<summary>Check the download on Windows</summary>
+<summary>Verify the Windows and Android downloads</summary>
 
-From the download folder, run this command in PowerShell.
-
-```powershell
-Get-FileHash .\Timetable-2.1.zip -Algorithm SHA256
-```
-
-Compare the result with the SHA-256 below.
+Run `Get-FileHash .\Timetable-2.2.* -Algorithm SHA256` in PowerShell and compare the matching file.
 
 ```text
-735e3ce3e6fb221e0f97d592c727332e498ef9461685e88512671c1e92bcb898
+31a523b84612f96448edf72facbcaba4f4cf4e5f5d2714d85de5c18828245dd5  Timetable-2.2.exe
+b09868bde144bd922b2a9be22db4f4495a9728b8c2b80475d771bfd696730eb6  Timetable-2.2.apk
 ```
 
 </details>
@@ -83,6 +82,6 @@ Use **Toolbar → Sync** in both apps. **Pair over internet** works across diffe
 | [windows](windows) | C++ desktop host, widget, local storage and sync |
 | [android](android) | Java app, mobile planner, home screen widget and sync |
 | [scripts](scripts) and [tests](tests) | Build scripts, release checks and integration tests |
-| [downloads](downloads) | Official Windows, Android and browser bundle |
+| [downloads](downloads) | Earlier releases archived for existing links |
 
 This repository contains the three clients. The optional encrypted sync service is deployed separately. See the [developer guide](docs/build.md) and [third-party notices](docs/Third-party-notices.txt).

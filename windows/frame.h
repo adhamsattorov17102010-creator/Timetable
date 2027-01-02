@@ -10,7 +10,7 @@ bool ready=false,closing=false,comOK=false;
 const UINT TO_WIDGET=WM_APP+171,EXIT_APP=WM_APP+172,FAILED_RUNTIME=WM_APP+173,
            COPY_CODE=WM_APP+174,SHOW_FULL=WM_APP+175,ABORT_CLOSE=WM_APP+176;
 const wchar_t frameClass[]=L"Timetable.Window.Release1";
-const wchar_t frameTitle[]=L"Timetable 2.1";
+const wchar_t frameTitle[]=L"Timetable 2.2";
 wstring address;
 bool local(const wstring& u){return u==address||u.find(address+L"#")==0;}
 void activate(HWND w){
@@ -170,7 +170,12 @@ LRESULT CALLBACK frameProc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
         PAINTSTRUCT ps{};HDC dc=BeginPaint(w,&ps);
         RECT r{};GetClientRect(w,&r);
         HBRUSH brush=CreateSolidBrush(ui.light?RGB(246,250,248):RGB(10,20,17));FillRect(dc,&r,brush);DeleteObject(brush);
-        if(!ready){DrawIconEx(dc,r.right/2-24,r.bottom/2-24,appIcon,48,48,0,nullptr,DI_NORMAL);}
+        if(!ready){
+            int n=MulDiv(56,GetDeviceCaps(dc,LOGPIXELSX),96);
+            if(auto icon=(HICON)LoadImageW(instance,MAKEINTRESOURCEW(101),IMAGE_ICON,n,n,LR_DEFAULTCOLOR)){
+                DrawIconEx(dc,(r.right-n)/2,(r.bottom-n)/2,icon,n,n,0,nullptr,DI_NORMAL);DestroyIcon(icon);
+            }
+        }
         EndPaint(w,&ps);return 0;
     }
     case WM_ERASEBKGND:return 1;
@@ -209,7 +214,8 @@ bool open(){
     auto init=reinterpret_cast<decltype(&CreateCoreWebView2EnvironmentWithOptions)>(GetProcAddress(loader,"CreateCoreWebView2EnvironmentWithOptions"));
     if(!init)return false;
     WNDCLASSEXW wc{};wc.cbSize=sizeof wc;wc.lpfnWndProc=frameProc;wc.hInstance=instance;wc.lpszClassName=frameClass;
-    wc.hIcon=appIcon;wc.hIconSm=appIcon;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);
+    wc.hIcon=appIcon;
+    wc.hIconSm=(HICON)LoadImageW(instance,MAKEINTRESOURCEW(101),IMAGE_ICON,GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),LR_SHARED);wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);
     if(!RegisterClassExW(&wc)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)return false;
     MONITORINFO mi{};mi.cbSize=sizeof mi;
     GetMonitorInfoW(MonitorFromWindow(window,MONITOR_DEFAULTTOPRIMARY),&mi);

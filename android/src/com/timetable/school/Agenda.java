@@ -18,8 +18,12 @@ final class Agenda {
         final LocalDate day;
         final String name,room;
         final int start,end;
-        final boolean exam;
+        final boolean exam,study;
         Event(LocalDate day, String name, String room, int start, int end, boolean exam){
+            this(day,name,room,start,end,exam,false);
+        }
+        Event(LocalDate day,String name,String room,int start,int end,boolean exam,boolean study){
+            this.study=study;
             this.day=day;this.name=name;this.room=room;this.start=start;this.end=end;this.exam=exam;
         }
         boolean valid(){return !name.trim().isEmpty()&&start>=0&&start<end&&end<=1440;}
@@ -86,6 +90,17 @@ final class Agenda {
         }
         for(List<Event> day:exams.values())day.sort(Comparator.comparingInt(x->x.start));
     }
+    String holiday(LocalDate date){
+        String iso=date.toString();JSONArray list=arr(data,"holidays");
+        for(int i=0;i<list.length();i++){
+            JSONObject h=list.optJSONObject(i);
+            if(h!=null&&h.optString("start").compareTo(iso)<=0&&h.optString("end").compareTo(iso)>=0){
+                String name=h.optString("name").trim();
+                return name.isEmpty()?"Holiday":name;
+            }
+        }
+        return "";
+    }
     JSONObject options(){return obj(obj(data,"prefs"),"tt2");}
     boolean examOnly(LocalDate date){
         LocalDate first=parse(options().optString("from")),last=parse(options().optString("until"));
@@ -114,7 +129,7 @@ final class Agenda {
                 JSONArray slots=arr(h,"study");
                 for(int j=0;j<slots.length();j++){
                     JSONObject v=slots.optJSONObject(j);if(v==null||v.optInt("day")!=weekday)continue;
-                    Event study=new Event(date,v.optString("subject"),v.optString("room"),minutes(v.optString("start"),-1,false),minutes(v.optString("end"),-1,false),false);
+                    Event study=new Event(date,v.optString("subject"),v.optString("room"),minutes(v.optString("start"),-1,false),minutes(v.optString("end"),-1,false),false,true);
                     if(study.valid())events.add(study);
                 }
                 events.sort(Comparator.comparingInt(x->x.start));return events;

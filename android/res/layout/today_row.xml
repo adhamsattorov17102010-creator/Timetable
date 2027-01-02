@@ -1,0 +1,15 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/agenda_entry"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingVertical="9dp"
+    android:gravity="center_vertical" android:minHeight="58dp" android:background="@drawable/agenda_press">
+    <TextView android:id="@+id/agenda_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:minWidth="50dp" android:fontFamily="sans-serif-medium" android:textSize="12sp"
+        android:lineSpacingExtra="2dp" android:gravity="center_vertical" android:textColor="#AFDEC9"/>
+    <TextView android:id="@+id/agenda_stripe" android:layout_width="3dp" android:layout_height="31dp"
+        android:layout_marginEnd="12dp" android:layout_marginStart="3dp" android:background="#8CE4BC"/>
+    <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+        <TextView android:id="@+id/agenda_name" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium" android:textSize="15sp" android:textColor="#FBFFFE"/>
+        <TextView android:id="@+id/agenda_meta" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="1dp" android:textSize="12sp" android:textColor="#B8D9CB"/>
+    </LinearLayout>
+</LinearLayout>

@@ -17,6 +17,7 @@ with sync_playwright() as api:
    def fill(k,v):loc('#tw'+k).fill(v)
    print(k,mobile,'loaded',errors)
    ev("tt2.applyRows([{d:'2027-01-05',a:'08:15',b:'09:00',exam:true,subject:'Exam Alpha',room:'Gym'}])")
+   ev("tt2.applyRows([{d:'2027-01-04',repeat:true,a:'09:00',b:'10:00',exam:false,subject:'Regular lesson',room:'101'}])")
    orig=ev('JSON.stringify(buildBackupPayload().templateA)')
    loc('#toggleTools').click();loc('#twOpen').click();cmd('tab6');cmd('newBreak')
    fill('Holiday','Winter break');fill('First','2027-01-04');fill('Last','2027-01-17')
@@ -25,10 +26,14 @@ with sync_playwright() as api:
    cmd('saveBreak');p.wait_for_timeout(510)
    print('saved',errors,loc('#twError').text_content(),ev('viewWeekStart'),loc('[data-event="study"]').count(),loc('#twWeekend').inner_text())
    assert ev("tt2.week().map(x=>x[1].length)")==[1,2,0,0,0,0,1]
+   assert ev("getSessions(0).length===0 && getSessions(4).length===0")
+   assert loc('#scheduleBody [data-holiday] .clock-gap').count()==0
+   ev("runCommand('add Blocked monday p1')")
+   assert ev('JSON.stringify(buildBackupPayload().templateA)')==orig
    if mobile:assert ev("TimetablePhone.data.holidays[0].study.length")==3
    assert ev('JSON.stringify(buildBackupPayload().templateA)')==orig
    ev("navigateWeek(1)");assert ev("tt2.week().map(x=>x[1].length)")==[1,1,0,0,0,0,1]
-   ev("navigateWeek(1)");assert ev("tt2.week().flatMap(r=>r[1]).length")==0
+   ev("navigateWeek(1)");assert ev("tt2.week().flatMap(r=>r[1]).length")==1 and ev("getSessions(0).some(e=>e.name==='Regular lesson')")
    p.reload();p.wait_for_timeout(340)
    assert ev("holidays[0].study.length")==3,errors
    if mobile:assert ev('activeViewTab')=='today';ev("switchWorkspaceTab('matrix')")

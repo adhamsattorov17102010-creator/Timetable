@@ -1,0 +1,27 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/agenda_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/panel"
+    android:paddingHorizontal="14dp" android:paddingTop="10dp" android:paddingBottom="12dp">
+    <LinearLayout android:id="@+id/agenda_head" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:minHeight="44dp" android:gravity="center_vertical">
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@mipmap/icon"
+            android:contentDescription="@null" android:layout_marginEnd="9dp"/>
+        <TextView android:id="@+id/agenda_date" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:textSize="16sp" android:fontFamily="sans-serif-medium"
+            android:textColor="#F1FFF8" android:text="Today"/>
+        <TextView android:id="@+id/agenda_count" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:minWidth="28dp" android:gravity="center"
+            android:padding="5dp" android:textColor="#9CF0C7" android:textSize="13sp"
+            android:background="@drawable/chip" android:fontFamily="sans-serif-medium" android:text="0"/>
+    </LinearLayout>
+    <TextView android:id="@+id/agenda_break" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:textSize="13sp" android:paddingBottom="7dp"
+        android:visibility="gone" android:textColor="#FFCE8D"/>
+    <ListView android:id="@+id/agenda_list" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:divider="#244C4080"
+        android:dividerHeight="1dp" android:scrollbars="vertical" android:drawSelectorOnTop="true"
+        android:listSelector="@android:color/transparent"/>
+    <TextView android:id="@+id/agenda_empty" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:gravity="center" android:visibility="gone"
+        android:textColor="#C2D9CF" android:textSize="14sp"/>
+</LinearLayout>

@@ -29,6 +29,17 @@ public final class PlannerActivity extends Activity {
     @Override @SuppressLint({"SetJavaScriptEnabled","AddJavascriptInterface"})
     public void onCreate(Bundle state){
         super.onCreate(state);
+        // Read a compact local page in parallel with WebView creation.
+        // The posted callback runs after onCreate has installed the bridge.
+        writer.execute(()->{
+            try{
+                final String page=TimetableWidget.asset(getApplicationContext(),"planner.html");
+                runOnUiThread(()->{
+                    if(!isFinishing()&&!isDestroyed()&&browser!=null)
+                        browser.loadDataWithBaseURL("https://appassets.androidplatform.net/timetable/",page,"text/html","UTF-8",null);
+                });
+            }catch(IOException e){runOnUiThread(()->{if(!isDestroyed())say("Unable to load the installed timetable");});}
+        });
         frame=new FrameLayout(this);
         browser=new WebView(this);
         frame.addView(browser,new FrameLayout.LayoutParams(-1,-1));
@@ -66,12 +77,6 @@ public final class PlannerActivity extends Activity {
             }
         });
         browser.addJavascriptInterface(new Phone(),"TimetablePhone");
-        try{
-            // This HTTPS origin is only a stable localStorage namespace. All scripts,
-            // fonts, styles and data are embedded in the installed package.
-            String page=TimetableWidget.asset(this,"planner.html");
-            browser.loadDataWithBaseURL("https://appassets.androidplatform.net/timetable/",page,"text/html","UTF-8",null);
-        }catch(IOException e){say("Unable to load the installed timetable");}
     }
     private void chrome(boolean dark){
         int color=Color.parseColor(dark?"#091711":"#F8FAF9");
@@ -136,7 +141,7 @@ public final class PlannerActivity extends Activity {
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
-        if(code==201){
+        if(code==204){
             if(result==RESULT_OK&&data!=null&&browser!=null){
                 String qr=data.getStringExtra("qr");
                 if(qr!=null&&qr.matches("TT2:[IL]:[0-9.]{7,15}"))browser.evaluateJavascript("window.ttScan&&window.ttScan("+org.json.JSONObject.quote(qr)+")",null);
@@ -158,7 +163,7 @@ public final class PlannerActivity extends Activity {
         });
     }
     void scan(){
-        if(checkSelfPermission("android.permission.CAMERA")==0)startActivityForResult(new Intent(this,Scanner.class),201);
+        if(checkSelfPermission("android.permission.CAMERA")==0)startActivityForResult(new Intent(this,Scanner.class),204);
         else requestPermissions(new String[]{"android.permission.CAMERA"},202);
     }
     @Override public void onRequestPermissionsResult(int code,String[] p,int[] g){
@@ -167,6 +172,11 @@ public final class PlannerActivity extends Activity {
         if(code==203)TimetableWidget.refresh(getApplicationContext());
     }
     final class Phone{
+        @JavascriptInterface public String exportAsset(String key){
+            if(!"capture".equals(key)&&!"excel".equals(key)&&!"fonts".equals(key))return "";
+            try{return TimetableWidget.asset(getApplicationContext(),key+".txt");}
+            catch(IOException e){return "";}
+        }
         @JavascriptInterface public void scanQR(){runOnUiThread(()->scan());}
         @JavascriptInterface public void allowAlerts(){
             runOnUiThread(()->{if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},203);});
@@ -180,7 +190,7 @@ public final class PlannerActivity extends Activity {
                 try{
                     java.net.HttpURLConnection con=(java.net.HttpURLConnection)new java.net.URL("https://api.github.com/repos/adhamsattorov17102010-creator/Timetable/releases/latest").openConnection();
                     con.setConnectTimeout(6000);con.setReadTimeout(6000);con.setInstanceFollowRedirects(false);
-                    con.setRequestProperty("User-Agent","Timetable/2.1");
+                    con.setRequestProperty("User-Agent","Timetable/2.2");
                     try(InputStream input=con.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
                         byte[] b=new byte[8192];int n;
                         while((n=input.read(b))!=-1&&out.size()<512000)out.write(b,0,n);
