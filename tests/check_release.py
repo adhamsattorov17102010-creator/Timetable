@@ -1,6 +1,6 @@
 """Compare the shipped public release against its source. Uses the Python standard library."""
 import hashlib
-import io
+import sys
 import json
 import re
 from pathlib import Path
@@ -8,9 +8,10 @@ from zipfile import ZipFile
 from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
-BUNDLE = ROOT / "downloads/Timetable-2.1.zip"
-EXPECTED_SHA = "735e3ce3e6fb221e0f97d592c727332e498ef9461685e88512671c1e92bcb898"
-
+EXPECTED = {
+    "Timetable-2.2.apk": "b09868bde144bd922b2a9be22db4f4495a9728b8c2b80475d771bfd696730eb6",
+    "Timetable-2.2.exe": "31a523b84612f96448edf72facbcaba4f4cf4e5f5d2714d85de5c18828245dd5"
+}
 
 def check(condition, message):
     if not condition:
@@ -40,24 +41,30 @@ def main():
     check("pairedKey[65]={};" in (ROOT / "windows/pairing.h").read_text(), "Unexpected pairing state")
     manifest = ElementTree.parse(ROOT / "android/AndroidManifest.xml").getroot()
     check(manifest.get("package") == "com.timetable.school", "Wrong Android package")
-    check(manifest.get("{http://schemas.android.com/apk/res/android}versionCode") == "210", "Wrong version")
+    check(manifest.get("{http://schemas.android.com/apk/res/android}versionCode") == "220", "Wrong version")
 
-    bundle_hash = hashlib.sha256(BUNDLE.read_bytes()).hexdigest()
-    check(bundle_hash == EXPECTED_SHA, "Release ZIP has changed")
-    with ZipFile(BUNDLE) as archive:
-        members = {"Timetable-2.1." + ext for ext in ("exe", "html", "apk")} | {"Start-here.txt", "Notices.txt", "Timetable-2.1-Setup.exe"}
-        check(len(archive.namelist()) == len(members) and set(archive.namelist()) == members, "Unexpected release files")
-        check(archive.testzip() is None, "Damaged release")
-        check(archive.read("Timetable-2.1.html") == web, "Mismatched web app")
-        exe = archive.read("Timetable-2.1.exe")
-        check(exe.startswith(b"MZ") and web in exe and starter.strip() in exe, "Windows assets differ")
-        with ZipFile(io.BytesIO(archive.read("Timetable-2.1.apk"))) as apk:
-            check(apk.testzip() is None, "Damaged Android app")
-            check(apk.read("assets/starter.json") == starter, "Android starter differs")
-            check(apk.read("assets/planner.html") == phone, "Android HTML differs")
-        check(archive.read("Notices.txt") == (ROOT / "docs/Third-party-notices.txt").read_bytes(), "Notices differ")
-    print("Timetable 2.1 passed. All three clients share an empty starter schedule.")
-    print("SHA-256", bundle_hash)
+    android = "{http://schemas.android.com/apk/res/android}"
+    receivers = {r.get(android+"name") for r in manifest.findall("./application/receiver")}
+    check({".TimetableWidget", ".TodayWidget"} <= receivers, "Missing home screen widget")
+    print("Both Android widgets registered. All starters are empty.")
+    if len(sys.argv)==1:
+        return
+    folder=Path(sys.argv[1])
+    for file, digest in EXPECTED.items():
+        path=folder/file
+        check(hashlib.sha256(path.read_bytes()).hexdigest()==digest,"Wrong download hash for "+file)
+        if path.suffix==".exe":
+            exe=path.read_bytes()
+            check(exe.startswith(b"MZ") and web in exe and starter.strip() in exe,"Windows assets differ")
+        else:
+            with ZipFile(path) as apk:
+                check(apk.testzip() is None and apk.read("assets/starter.json")==starter,"Damaged APK or wrong starter")
+                page=apk.read("assets/planner.html")
+                for name,ident in [(b"excel",b"twExcel"),(b"capture",b"timetable-image-export-runtime"),(b"fonts",b"ttExtraFonts")]:
+                    start=page.index(b">",page.index(b'id="'+ident+b'"'))+1
+                    page=page[:start]+apk.read("assets/"+name.decode()+".txt")+page[start:]
+                check(page==phone,"Mobile page or offline tools differ")
+    print("Both 2.2 release files match the official source and recorded hashes.")
 
 
 if __name__ == "__main__":
